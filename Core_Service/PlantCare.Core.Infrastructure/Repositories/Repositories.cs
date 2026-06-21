@@ -1,0 +1,219 @@
+using Microsoft.EntityFrameworkCore;
+using PlantCare.Core.Domain.Entities;
+using PlantCare.Core.Domain.Interfaces;
+using PlantCare.Core.Infrastructure.Data;
+using PlantCare.Shared.Domain.Enums;
+
+namespace PlantCare.Core.Infrastructure.Repositories;
+
+public class PlantRepository : IPlantRepository
+{
+    private readonly CoreDbContext _context;
+    private readonly DbSet<Plant> _dbSet;
+
+    public PlantRepository(CoreDbContext context)
+    {
+        _context = context;
+        _dbSet = context.Set<Plant>();
+    }
+
+    public async Task<Plant?> GetByIdAsync(long id) => await _dbSet.FirstOrDefaultAsync(p => p.Id == id);
+    public async Task<Plant?> GetByIdWithDetailsAsync(long id) => await _dbSet.Include(p => p.Species).FirstOrDefaultAsync(p => p.Id == id);
+
+    public async Task<IEnumerable<Plant>> GetByUserIdAsync(long userId) =>
+        await _dbSet.Include(p => p.Species).Where(p => p.UserId == userId && !p.IsDeleted).ToListAsync();
+
+    public async Task<IEnumerable<Plant>> GetAllAsync() =>
+        await _dbSet.Include(p => p.Species).Where(p => !p.IsDeleted).ToListAsync();
+
+    public async Task<IEnumerable<Plant>> GetPlantsNeedingWaterAsync() =>
+        await _dbSet.Where(p => !p.IsDeleted && p.NextWateringAt <= DateTime.UtcNow).ToListAsync();
+
+    public async Task<Plant> AddAsync(Plant plant) { await _dbSet.AddAsync(plant); return plant; }
+    public Task UpdateAsync(Plant plant) { _dbSet.Update(plant); return Task.CompletedTask; }
+    public async Task DeleteAsync(long id)
+    {
+        var plant = await _dbSet.FindAsync(id);
+        if (plant != null) { plant.IsDeleted = true; plant.DeletedAt = DateTime.UtcNow; }
+    }
+    public async Task<int> GetTotalCountAsync() => await _dbSet.CountAsync(p => !p.IsDeleted);
+}
+
+public class PlantSpeciesRepository : IPlantSpeciesRepository
+{
+    private readonly CoreDbContext _context;
+    private readonly DbSet<PlantSpecies> _dbSet;
+
+    public PlantSpeciesRepository(CoreDbContext context)
+    {
+        _context = context;
+        _dbSet = context.Set<PlantSpecies>();
+    }
+
+    public async Task<PlantSpecies?> GetByIdAsync(long id) => await _dbSet.FindAsync(id);
+    public async Task<IEnumerable<PlantSpecies>> GetAllAsync() => await _dbSet.ToListAsync();
+
+    public async Task<bool> IsInUseAsync(long speciesId) =>
+        await _context.Set<Plant>().AnyAsync(p => p.SpeciesId == speciesId && !p.IsDeleted);
+
+    public async Task<PlantSpecies> AddAsync(PlantSpecies species)
+    {
+        await _dbSet.AddAsync(species);
+        return species;
+    }
+
+    public Task UpdateAsync(PlantSpecies species)
+    {
+        _dbSet.Update(species);
+        return Task.CompletedTask;
+    }
+
+    public async Task DeleteAsync(long id)
+    {
+        var species = await _dbSet.FindAsync(id);
+        if (species != null)
+        {
+            _dbSet.Remove(species);
+        }
+    }
+}
+
+public class CareLogRepository : ICareLogRepository
+{
+    private readonly CoreDbContext _context;
+    private readonly DbSet<CareLog> _dbSet;
+
+    public CareLogRepository(CoreDbContext context)
+    {
+        _context = context;
+        _dbSet = context.Set<CareLog>();
+    }
+
+    public async Task<IEnumerable<CareLog>> GetByPlantIdAsync(long plantId) =>
+        await _dbSet.Where(c => c.PlantId == plantId).OrderByDescending(c => c.ActionDate).ToListAsync();
+
+    public async Task<CareLog> AddAsync(CareLog careLog) { await _dbSet.AddAsync(careLog); return careLog; }
+}
+
+public class SymptomRepository : ISymptomRepository
+{
+    private readonly CoreDbContext _context;
+    private readonly DbSet<Symptom> _dbSet;
+
+    public SymptomRepository(CoreDbContext context)
+    {
+        _context = context;
+        _dbSet = context.Set<Symptom>();
+    }
+
+    public async Task<IEnumerable<Symptom>> GetAllAsync() => await _dbSet.ToListAsync();
+    public async Task<Symptom?> GetByIdAsync(int id) => await _dbSet.FindAsync(id);
+
+    public async Task<bool> IsInUseAsync(int symptomId) =>
+        await _context.Set<PlantSymptom>().AnyAsync(ps => ps.SymptomId == symptomId);
+
+    public async Task<Symptom> AddAsync(Symptom symptom)
+    {
+        await _dbSet.AddAsync(symptom);
+        return symptom;
+    }
+
+    public Task UpdateAsync(Symptom symptom)
+    {
+        _dbSet.Update(symptom);
+        return Task.CompletedTask;
+    }
+
+    public async Task DeleteAsync(int id)
+    {
+        var symptom = await _dbSet.FindAsync(id);
+        if (symptom != null)
+        {
+            _dbSet.Remove(symptom);
+        }
+    }
+}
+
+public class PlantSymptomRepository : IPlantSymptomRepository
+{
+    private readonly CoreDbContext _context;
+    private readonly DbSet<PlantSymptom> _dbSet;
+
+    public PlantSymptomRepository(CoreDbContext context)
+    {
+        _context = context;
+        _dbSet = context.Set<PlantSymptom>();
+    }
+
+    public async Task<IEnumerable<PlantSymptom>> GetByPlantIdAsync(long plantId) =>
+        await _dbSet.Include(ps => ps.Symptom).Where(ps => ps.PlantId == plantId).OrderByDescending(ps => ps.RecordedAt).ToListAsync();
+
+    public async Task<PlantSymptom?> GetByIdAsync(int id) => await _dbSet.FindAsync(id);
+
+    public async Task<PlantSymptom> AddAsync(PlantSymptom ps) { await _dbSet.AddAsync(ps); return ps; }
+
+    public Task UpdateAsync(PlantSymptom ps) { _dbSet.Update(ps); return Task.CompletedTask; }
+
+    public async Task DeleteAsync(int id)
+    {
+        var ps = await _dbSet.FindAsync(id);
+        if (ps != null)
+        {
+            _dbSet.Remove(ps);
+        }
+    }
+}
+
+public class ConsultationRepository : IConsultationRepository
+{
+    private readonly CoreDbContext _context;
+    private readonly DbSet<ConsultationRequest> _dbSet;
+
+    public ConsultationRepository(CoreDbContext context)
+    {
+        _context = context;
+        _dbSet = context.Set<ConsultationRequest>();
+    }
+
+    public async Task<ConsultationRequest?> GetByIdAsync(long id) => await _dbSet.FindAsync(id);
+    public async Task<IEnumerable<ConsultationRequest>> GetByUserIdAsync(long userId) => await _dbSet.Where(c => c.UserId == userId).ToListAsync();
+    public async Task<IEnumerable<ConsultationRequest>> GetByExpertIdAsync(long expertId) => await _dbSet.Where(c => c.ExpertId == expertId).ToListAsync();
+    public async Task<IEnumerable<ConsultationRequest>> GetAllAsync() => await _dbSet.ToListAsync();
+    public async Task<IEnumerable<ConsultationRequest>> GetPendingAsync() => await _dbSet.Where(c => c.Status == ConsultationStatus.Pending).ToListAsync();
+    public async Task<ConsultationRequest> AddAsync(ConsultationRequest request) { await _dbSet.AddAsync(request); return request; }
+    public Task UpdateAsync(ConsultationRequest request) { _dbSet.Update(request); return Task.CompletedTask; }
+    public async Task<int> GetPendingCountAsync() => await _dbSet.CountAsync(c => c.Status == ConsultationStatus.Pending);
+}
+
+public class NotificationRepository : INotificationRepository
+{
+    private readonly CoreDbContext _context;
+    private readonly DbSet<Notification> _dbSet;
+
+    public NotificationRepository(CoreDbContext context)
+    {
+        _context = context;
+        _dbSet = context.Set<Notification>();
+    }
+
+    public async Task<IEnumerable<Notification>> GetByUserIdAsync(long userId) =>
+        await _dbSet.Where(n => n.UserId == userId).OrderByDescending(n => n.CreatedAt).ToListAsync();
+
+    public async Task<IEnumerable<Notification>> GetUnreadByUserIdAsync(long userId) =>
+        await _dbSet.Where(n => n.UserId == userId && !n.IsRead).OrderByDescending(n => n.CreatedAt).ToListAsync();
+
+    public async Task<int> GetUnreadCountAsync(long userId) =>
+        await _dbSet.CountAsync(n => n.UserId == userId && !n.IsRead);
+
+    public async Task<Notification> AddAsync(Notification notification) { await _dbSet.AddAsync(notification); return notification; }
+    public async Task MarkAsReadAsync(long id)
+    {
+        var notif = await _dbSet.FindAsync(id);
+        if (notif != null) notif.IsRead = true;
+    }
+    public async Task MarkAllAsReadAsync(long userId)
+    {
+        var notifs = await _dbSet.Where(n => n.UserId == userId && !n.IsRead).ToListAsync();
+        notifs.ForEach(n => n.IsRead = true);
+    }
+}

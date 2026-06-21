@@ -1,0 +1,22 @@
+services:
+  gateway:
+    image: ghcr.io/tanhluu/gateway-service:latest
+    container_name: gateway
+    ports:
+      - "52020:52020"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+    networks:
+      - gateway_plant-network
+    restart: unless-stopped
+
+  ai-api:
+    image: ghcr.io/tanhluu/ai-service:latest
+    container_name: ai-api
+    networks:
+      - gateway_plant-network
+    restart: unless-stopped
+
+networks:
+  gateway_plant-network:
+    driver: bridge

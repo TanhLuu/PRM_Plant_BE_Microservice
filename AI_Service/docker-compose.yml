@@ -1,0 +1,31 @@
+services:
+  ai-api:
+    image: ghcr.io/tanhluu/ai-service:latest
+    container_name: ai-api
+    ports:
+      - "5006:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=Host=host.docker.internal;Database=plantcare_db;Username=postgres;Password=12345;Search Path=ai,public
+    depends_on:
+      - db
+    networks:
+      - gateway_plant-network
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=12345
+      - POSTGRES_DB=plantcare_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+networks:
+  gateway_plant-network:
+    name: gateway_plant-network
+    external: true
