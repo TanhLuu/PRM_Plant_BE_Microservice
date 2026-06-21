@@ -42,8 +42,10 @@ jobs:
 
       - name: Add NuGet source
         run: |
-          dotnet nuget add source https://nuget.pkg.github.com/TanhLuu/index.json \
-            -n github -u TanhLuu -p ${{ secrets.GH_TOKEN }} --store-password-in-clear-text
+          if ! dotnet nuget list source | grep -q "github"; then
+            dotnet nuget add source https://nuget.pkg.github.com/TanhLuu/index.json \
+              -n github -u TanhLuu -p ${{ secrets.GH_TOKEN }} --store-password-in-clear-text
+          fi
 
       - name: Restore dependencies
         run: dotnet restore
