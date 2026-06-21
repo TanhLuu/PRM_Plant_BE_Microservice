@@ -16,7 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="PlantCare.Grpc" Version="1.0.0-preview.3" />
+    <PackageReference Include="PlantCare.Grpc" Version="1.0.0-preview.16" />
   </ItemGroup>
 
   <ItemGroup>

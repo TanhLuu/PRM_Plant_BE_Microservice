@@ -14,9 +14,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="PlantCare.Shared.Common" Version="1.0.0-preview.3" />
-    <PackageReference Include="PlantCare.Shared.Contracts" Version="1.0.0-preview.3" />
-    <PackageReference Include="PlantCare.Grpc" Version="1.0.0-preview.3" />
+    <PackageReference Include="PlantCare.Shared.Common" Version="1.0.0-preview.16" />
+    <PackageReference Include="PlantCare.Shared.Contracts" Version="1.0.0-preview.16" />
+    <PackageReference Include="PlantCare.Grpc" Version="1.0.0-preview.16" />
   </ItemGroup>
 
   <ItemGroup>
