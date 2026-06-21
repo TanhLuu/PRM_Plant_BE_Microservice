@@ -114,8 +114,8 @@ jobs:
       - name: Push to GitHub Packages
         run: |
           dotnet nuget push ./artifacts/*.nupkg \
-            --api-key ${{ secrets.NUGET_API_KEY }} \
-            --source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" \
+            --api-key ${{ secrets.GH_TOKEN }} \
+            --source "github" \
             --skip-duplicate
 
   build-and-test:
