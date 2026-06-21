@@ -11,6 +11,7 @@
     <Description>Shared common utilities, helpers, and API response models</Description>
     <PackageTags>plantcare;shared;common</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/TanhLuu/PRM_Plant_BE_Microservice</RepositoryUrl>
   </PropertyGroup>
 
 </Project>

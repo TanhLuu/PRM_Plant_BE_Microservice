@@ -12,6 +12,7 @@
     <Description>gRPC IAM and Core service contracts with protobuf definitions</Description>
     <PackageTags>plantcare;grpc;contracts;iam;core</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/TanhLuu/PRM_Plant_BE_Microservice</RepositoryUrl>
   </PropertyGroup>
 
   <ItemGroup>

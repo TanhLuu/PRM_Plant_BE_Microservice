@@ -11,6 +11,7 @@
     <Description>Shared domain entities, base classes, and enums for PlantCare microservices</Description>
     <PackageTags>plantcare;shared;domain</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/TanhLuu/PRM_Plant_BE_Microservice</RepositoryUrl>
   </PropertyGroup>
 
 </Project>

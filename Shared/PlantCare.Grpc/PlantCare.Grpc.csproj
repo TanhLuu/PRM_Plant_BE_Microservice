@@ -11,6 +11,7 @@
     <Description>gRPC Plant service with protobuf definitions for PlantCare</Description>
     <PackageTags>plantcare;grpc;protobuf</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/TanhLuu/PRM_Plant_BE_Microservice</RepositoryUrl>
   </PropertyGroup>
 
   <ItemGroup>
