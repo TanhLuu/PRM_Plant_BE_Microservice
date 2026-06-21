@@ -111,5 +111,5 @@ jobs:
 
           dotnet nuget push ./artifacts/*.nupkg \
             --api-key ${{ secrets.GH_TOKEN }} \
-            --source "github" \
+            --source "https://nuget.pkg.github.com/TanhLuu/index.json" \
             --skip-duplicate
