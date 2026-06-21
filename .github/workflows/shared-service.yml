@@ -36,10 +36,8 @@ jobs:
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
-      - name: Add NuGet source
-        run: |
-          dotnet nuget add source https://nuget.pkg.github.com/TanhLuu/index.json \
-            -n github -u TanhLuu -p ${{ secrets.GH_TOKEN }} --store-password-in-clear-text
+      - name: Copy NuGet config
+        run: cp nuget.config PlantCare.Shared.Domain/nuget.config && cp nuget.config PlantCare.Shared.Common/nuget.config && cp nuget.config PlantCare.Shared.Contracts/nuget.config && cp nuget.config PlantCare.Grpc/nuget.config
 
       - name: Restore dependencies
         run: |
@@ -90,10 +88,8 @@ jobs:
       - name: Create artifacts directory
         run: mkdir -p artifacts
 
-      - name: Add NuGet source
-        run: |
-          dotnet nuget add source https://nuget.pkg.github.com/TanhLuu/index.json \
-            -n github -u TanhLuu -p ${{ secrets.GH_TOKEN }} --store-password-in-clear-text
+      - name: Copy NuGet config
+        run: cp nuget.config PlantCare.Shared.Domain/nuget.config && cp nuget.config PlantCare.Shared.Common/nuget.config && cp nuget.config PlantCare.Shared.Contracts/nuget.config && cp nuget.config PlantCare.Grpc/nuget.config
 
       - name: Restore dependencies
         run: |
