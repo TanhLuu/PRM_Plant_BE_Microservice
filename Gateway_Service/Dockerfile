@@ -33,4 +33,7 @@ EXPOSE 52020
 # Copy published output
 COPY --from=publish /app/publish .
 
+# Copy ocelot.json config
+COPY PlantCare.Gateway.Api/ocelot.json /app/ocelot.json
+
 ENTRYPOINT ["dotnet", "PlantCare.Gateway.Api.dll"]
