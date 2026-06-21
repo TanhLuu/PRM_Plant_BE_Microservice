@@ -82,36 +82,38 @@ jobs:
         run: ls -la artifacts/
 
       - name: Push to GitHub Packages
-        run: |
-          for f in artifacts/*.nupkg; do
-            echo "Pushing $f..."
-            curl -X PUT \
-              -u "TanhLuu:${{ secrets.GH_TOKEN }}" \
-              -F "package=@$f" \
-              "https://nuget.pkg.github.com/TanhLuu/PlantCare.Shared.Domain/index.json" || true
-          done
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuget-packages
+          path: Shared/artifacts/*.nupkg
 
-      - name: Push each package to NuGet
+  publish-ghcr:
+    needs: build-and-publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    if: github.ref == 'refs/heads/test_CICD_Shared'
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: nuget-packages
+          path: artifacts
+
+      - name: List downloaded files
+        run: ls -la artifacts/
+
+      - name: Push NuGet packages
         run: |
-          dotnet nuget push artifacts/PlantCare.Shared.Domain.*.nupkg \
-            --api-key ${{ secrets.GH_TOKEN }} \
-            --source "https://nuget.pkg.github.com/TanhLuu/index.json" \
-            --skip-duplicate || echo "Domain push failed"
-          
-          dotnet nuget push artifacts/PlantCare.Shared.Common.*.nupkg \
-            --api-key ${{ secrets.GH_TOKEN }} \
-            --source "https://nuget.pkg.github.com/TanhLuu/index.json" \
-            --skip-duplicate || echo "Common push failed"
-          
-          dotnet nuget push artifacts/PlantCare.Shared.Contracts.*.nupkg \
-            --api-key ${{ secrets.GH_TOKEN }} \
-            --source "https://nuget.pkg.github.com/TanhLuu/index.json" \
-            --skip-duplicate || echo "Contracts push failed"
-          
-          dotnet nuget push artifacts/PlantCare.Grpc.*.nupkg \
-            --api-key ${{ secrets.GH_TOKEN }} \
-            --source "https://nuget.pkg.github.com/TanhLuu/index.json" \
-            --skip-duplicate || echo "Grpc push failed"
+          for pkg in artifacts/*.nupkg; do
+            echo "Pushing: $pkg"
+            dotnet nuget push "$pkg" \
+              --api-key "${{ secrets.GH_TOKEN }}" \
+              --source "https://nuget.pkg.github.com/TanhLuu/index.json" \
+              --skip-duplicate \
+              --no-interactive
+          done
 
   build-and-test:
     runs-on: ubuntu-latest
