@@ -118,5 +118,5 @@ jobs:
         run: |
           dotnet nuget push ./artifacts/*.nupkg \
             --api-key ${{ secrets.GH_TOKEN }} \
-            --source "https://nuget.pkg.github.com/TanhLuu/PRM_Plant_BE_Microservice/index.json" \
+            --source "https://nuget.pkg.github.com/TanhLuu/index.json" \
             --skip-duplicate
