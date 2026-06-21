@@ -3,16 +3,12 @@ name: CI/CD AI Service
 on:
   push:
     branches:
-      - main
-      - dev
       - test_CICD_AI
     paths:
       - 'AI_Service/**'
       - '.github/workflows/ai-service.yml'
   pull_request:
     branches:
-      - main
-      - dev
       - test_CICD_AI
     paths:
       - 'AI_Service/**'
