@@ -113,17 +113,9 @@ jobs:
 
       - name: Push to GitHub Packages
         run: |
-          dotnet nuget remove source github 2>/dev/null || true
-          dotnet nuget add source \
-            --username ${{ github.actor }} \
-            --password ${{ secrets.NUGET_API_KEY }} \
-            --store-password-in-clear-text \
-            --name github \
-            "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json"
-
           dotnet nuget push ./artifacts/*.nupkg \
             --api-key ${{ secrets.NUGET_API_KEY }} \
-            --source "github" \
+            --source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" \
             --skip-duplicate
 
   build-and-test:
