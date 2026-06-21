@@ -83,7 +83,7 @@ jobs:
         with:
           context: ${{ env.SERVICE_PATH }}
           file: ${{ env.SERVICE_PATH }}/Dockerfile
-          push: ${{ github.ref == 'refs/heads/test_CICD_Gateway' || github.ref == 'refs/heads/main' }}
+          push: ${{ github.ref == 'refs/heads/test_CICD_Gateway' }}
           tags: |
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.branch.outputs.BRANCH_NAME }}-${{ github.sha }}

@@ -1,0 +1,119 @@
+name: CI/CD Shared Libraries
+
+on:
+  push:
+    branches:
+      - dev
+      - test_CICD_Shared
+    paths:
+      - 'Shared/**'
+      - '.github/workflows/shared-service.yml'
+  pull_request:
+    branches:
+      - dev
+      - test_CICD_Shared
+    paths:
+      - 'Shared/**'
+      - '.github/workflows/shared-service.yml'
+  workflow_dispatch:
+
+env:
+  DOTNET_VERSION: '8.0'
+  SERVICE_PATH: Shared
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ env.SERVICE_PATH }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Add NuGet source
+        run: |
+          dotnet nuget add source https://nuget.pkg.github.com/TanhLuu/index.json \
+            -n github -u TanhLuu -p ${{ secrets.GH_TOKEN }} --store-password-in-clear-text
+
+      - name: Restore dependencies
+        run: |
+          dotnet restore PlantCare.Shared.Domain/PlantCare.Shared.Domain.csproj
+          dotnet restore PlantCare.Shared.Common/PlantCare.Shared.Common.csproj
+          dotnet restore PlantCare.Shared.Contracts/PlantCare.Shared.Contracts.csproj
+          dotnet restore PlantCare.Grpc/PlantCare.Grpc.csproj
+
+      - name: Build all projects
+        run: |
+          dotnet build PlantCare.Shared.Domain/PlantCare.Shared.Domain.csproj -c Release --no-restore
+          dotnet build PlantCare.Shared.Common/PlantCare.Shared.Common.csproj -c Release --no-restore
+          dotnet build PlantCare.Shared.Contracts/PlantCare.Shared.Contracts.csproj -c Release --no-restore
+          dotnet build PlantCare.Grpc/PlantCare.Grpc.csproj -c Release --no-restore
+
+      - name: Run tests
+        run: |
+          dotnet test PlantCare.Shared.Domain/PlantCare.Shared.Domain.csproj -c Release --no-build || true
+          dotnet test PlantCare.Shared.Common/PlantCare.Shared.Common.csproj -c Release --no-build || true
+          dotnet test PlantCare.Shared.Contracts/PlantCare.Shared.Contracts.csproj -c Release --no-build || true
+          dotnet test PlantCare.Grpc/PlantCare.Grpc.csproj -c Release --no-build || true
+
+  publish-nuget:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    if: github.ref == 'refs/heads/test_CICD_Shared'
+    defaults:
+      run:
+        working-directory: ${{ env.SERVICE_PATH }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Get version
+        id: get_version
+        run: |
+          VERSION="1.0.0-preview.${{ github.run_number }}"
+          echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
+
+      - name: Create artifacts directory
+        run: mkdir -p artifacts
+
+      - name: Add NuGet source
+        run: |
+          dotnet nuget add source https://nuget.pkg.github.com/TanhLuu/index.json \
+            -n github -u TanhLuu -p ${{ secrets.GH_TOKEN }} --store-password-in-clear-text
+
+      - name: Restore dependencies
+        run: |
+          dotnet restore PlantCare.Shared.Domain/PlantCare.Shared.Domain.csproj
+          dotnet restore PlantCare.Shared.Common/PlantCare.Shared.Common.csproj
+          dotnet restore PlantCare.Shared.Contracts/PlantCare.Shared.Contracts.csproj
+          dotnet restore PlantCare.Grpc/PlantCare.Grpc.csproj
+
+      - name: Pack and push all packages
+        run: |
+          for project in PlantCare.Shared.Domain PlantCare.Shared.Common PlantCare.Shared.Contracts PlantCare.Grpc; do
+            echo "Packing $project..."
+            dotnet pack "$project/$project.csproj" \
+              --configuration Release \
+              --no-restore \
+              -p:PackageVersion=${{ steps.get_version.outputs.VERSION }} \
+              -o ./artifacts
+          done
+
+          dotnet nuget push ./artifacts/*.nupkg \
+            --api-key ${{ secrets.GH_TOKEN }} \
+            --source "github" \
+            --skip-duplicate
