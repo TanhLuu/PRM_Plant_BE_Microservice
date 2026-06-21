@@ -36,6 +36,12 @@ jobs:
 
       - name: Restore dependencies
         run: |
+      - name: Restore dependencies
+        run: |
+          if ! dotnet nuget list source | grep -q "github"; then
+            dotnet nuget add source https://nuget.pkg.github.com/TanhLuu/index.json \
+              -n github -u TanhLuu -p ${{ secrets.GH_TOKEN }} --store-password-in-clear-text
+          fi
           dotnet restore PlantCare.Gateway.Domain/PlantCare.Gateway.Domain.csproj
           dotnet restore PlantCare.Gateway.Application/PlantCare.Gateway.Application.csproj
           dotnet restore PlantCare.Gateway.Infrastructure/PlantCare.Gateway.Infrastructure.csproj
