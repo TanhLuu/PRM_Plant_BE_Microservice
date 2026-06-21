@@ -1,0 +1,78 @@
+using PlantCare.Core.Application.DTOs;
+using PlantCare.Core.Domain.Interfaces;
+
+namespace PlantCare.Core.Application.Interfaces;
+
+public interface IUnitOfWork : IDisposable
+{
+    IPlantRepository Plants { get; }
+    IPlantSpeciesRepository PlantSpecies { get; }
+    ICareLogRepository CareLogs { get; }
+    ISymptomRepository Symptoms { get; }
+    IPlantSymptomRepository PlantSymptoms { get; }
+    IConsultationRepository Consultations { get; }
+    INotificationRepository Notifications { get; }
+    Task<int> SaveChangesAsync();
+}
+
+public interface IPlantService
+{
+    Task<PlantDto?> GetByIdAsync(long id);
+    Task<IEnumerable<PlantDto>> GetByUserIdAsync(long userId);
+    Task<IEnumerable<PlantDto>> GetAllAsync();
+    Task<IEnumerable<PlantDto>> GetPlantsNeedingWaterAsync();
+    Task<PlantDto> CreateAsync(long userId, CreatePlantRequest request);
+    Task<PlantDto> UpdateAsync(long userId, long plantId, UpdatePlantRequest request);
+    Task DeleteAsync(long userId, long plantId);
+    Task<int> GetTotalPlantsAsync();
+}
+
+public interface IPlantSpeciesService
+{
+    Task<IEnumerable<PlantSpeciesDto>> GetAllAsync();
+    Task<PlantSpeciesDto?> GetByIdAsync(long id);
+    Task<PlantSpeciesDto> CreateAsync(CreatePlantSpeciesRequest request);
+    Task<PlantSpeciesDto> UpdateAsync(long id, UpdatePlantSpeciesRequest request);
+    Task DeleteAsync(long id);
+}
+
+public interface ICareService
+{
+    Task<IEnumerable<CareLogDto>> GetPlantCareLogsAsync(long plantId);
+    Task<CareLogDto> LogCareActionAsync(long plantId, CreateCareLogRequest request);
+    Task RecordSymptomAsync(long plantId, RecordSymptomRequest request);
+    Task<PlantSymptomDto> UpdatePlantSymptomAsync(long plantId, int symptomRecordId, RecordSymptomRequest request);
+    Task DeletePlantSymptomAsync(long plantId, int symptomRecordId);
+    Task<IEnumerable<PlantSymptomDto>> GetPlantSymptomsAsync(long plantId);
+    Task<IEnumerable<SymptomDto>> GetAllSymptomsAsync();
+    Task<SymptomDto?> GetSymptomByIdAsync(int id);
+    Task<SymptomDto> CreateSymptomAsync(CreateSymptomRequest request);
+    Task<SymptomDto> UpdateSymptomAsync(int id, UpdateSymptomRequest request);
+    Task DeleteSymptomAsync(int id);
+}
+
+public interface IConsultationService
+{
+    Task<ConsultationDto> CreateRequestAsync(long userId, CreateConsultationRequest request);
+    Task<IEnumerable<ConsultationDto>> GetUserRequestsAsync(long userId);
+    Task<ConsultationDto?> GetByIdAsync(long id);
+    Task<IEnumerable<ConsultationDto>> GetAllConsultationsAsync();
+    Task<ConsultationDto> AcceptRequestAsync(long expertId, long requestId);
+    Task<ConsultationDto> CompleteRequestAsync(long expertId, long requestId, ExpertConsultationResponse response);
+    Task<int> GetPendingCountAsync();
+}
+
+public interface INotificationService
+{
+    Task<IEnumerable<NotificationDto>> GetUserNotificationsAsync(long userId);
+    Task<IEnumerable<NotificationDto>> GetUnreadNotificationsAsync(long userId);
+    Task<int> GetUnreadCountAsync(long userId);
+    Task MarkAsReadAsync(long id);
+    Task MarkAllAsReadAsync(long userId);
+}
+
+public interface IDashboardService
+{
+    Task<DashboardStatsDto> GetUserDashboardAsync(long userId);
+    Task<AdminDashboardDto> GetAdminDashboardAsync();
+}

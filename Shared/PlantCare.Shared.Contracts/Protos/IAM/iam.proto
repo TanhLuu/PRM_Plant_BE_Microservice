@@ -1,0 +1,46 @@
+syntax = "proto3";
+
+option csharp_namespace = "PlantCare.Shared.Contracts.Protos.IAM";
+
+package iampb;
+
+// IAM Service - User Management
+service IAMGrpcService {
+  rpc GetUserById(GetUserByIdRequest) returns (UserResponse);
+  rpc GetUserByEmail(GetUserByEmailRequest) returns (UserResponse);
+  rpc GetUserCount(GetUserCountRequest) returns (UserCountResponse);
+  rpc GetUsersByRole(GetUsersByRoleRequest) returns (UsersListResponse);
+}
+
+message GetUserByIdRequest {
+  int64 user_id = 1;
+}
+
+message GetUserByEmailRequest {
+  string email = 1;
+}
+
+message GetUserCountRequest {}
+
+message GetUsersByRoleRequest {
+  string role = 1; // User, Expert, Admin
+}
+
+message UserResponse {
+  int64 id = 1;
+  string full_name = 2;
+  string email = 3;
+  string avatar_url = 4;
+  bool is_active = 5;
+  string role = 6;
+  int64 created_at_ticks = 7;
+}
+
+message UserCountResponse {
+  int32 total_users = 1;
+  int32 experts_count = 2;
+}
+
+message UsersListResponse {
+  repeated UserResponse users = 1;
+}
