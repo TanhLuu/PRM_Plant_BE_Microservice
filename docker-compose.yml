@@ -1,0 +1,22 @@
+services:
+  gateway:
+    build: ./Gateway_Service
+    container_name: gateway
+    ports:
+      - "52020:52020"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+    networks:
+      - plant-network
+    restart: unless-stopped
+
+  ai-api:
+    build: ./AI_Service
+    container_name: ai-api
+    networks:
+      - plant-network
+    restart: unless-stopped
+
+networks:
+  plant-network:
+    driver: bridge
