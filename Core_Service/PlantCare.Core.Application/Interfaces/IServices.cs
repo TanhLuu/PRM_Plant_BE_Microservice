@@ -12,6 +12,9 @@ public interface IUnitOfWork : IDisposable
     IPlantSymptomRepository PlantSymptoms { get; }
     IConsultationRepository Consultations { get; }
     INotificationRepository Notifications { get; }
+    IExpertProfileRepository ExpertProfiles { get; }
+    IExpertRatingRepository ExpertRatings { get; }
+    IChatMessageRepository ChatMessages { get; }
     Task<int> SaveChangesAsync();
 }
 
@@ -75,4 +78,21 @@ public interface IDashboardService
 {
     Task<DashboardStatsDto> GetUserDashboardAsync(long userId);
     Task<AdminDashboardDto> GetAdminDashboardAsync();
+}
+
+public interface IExpertService
+{
+    Task<ExpertProfileDto?> GetProfileByUserIdAsync(long userId);
+    Task<ExpertProfileDto> UpdateProfileAsync(long userId, UpdateExpertProfileRequest request);
+    Task<IEnumerable<ExpertProfileDto>> GetAllExpertProfilesAsync();
+    Task<ExpertRatingDto> RateExpertAsync(long userId, long consultationId, RateExpertRequest request);
+    Task<IEnumerable<ExpertRatingDto>> GetExpertRatingsAsync(long expertId);
+}
+
+public interface IChatService
+{
+    Task<IEnumerable<ChatMessageDto>> GetChatHistoryAsync(long userId, long consultationId, int page, int pageSize);
+    Task<ChatMessageDto> SaveMessageAsync(long senderId, long consultationId, SendMessageRequest request);
+    Task MarkAsReadAsync(long consultationId, long readerId);
+    Task<long> GetOrCreateConsultationForChatAsync(long userId, long expertId);
 }

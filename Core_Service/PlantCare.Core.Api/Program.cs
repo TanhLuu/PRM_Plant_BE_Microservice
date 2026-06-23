@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using PlantCare.Core.Api.Extensions;
 using PlantCare.Core.Api.gRPC;
+using PlantCare.Core.Api.Hubs;
 using PlantCare.Core.Api.Services;
 using PlantCare.Shared.Contracts.Protos.Core;
 using System.Text;
@@ -55,13 +56,13 @@ builder.Services.AddGrpc();
     builder.WebHost.ConfigureKestrel(options =>
     {
         // HTTP/1.1 only for REST endpoints (Swagger, etc.)
-        options.ListenLocalhost(5005, listenOptions =>
+        options.ListenAnyIP(5005, listenOptions =>
         {
             listenOptions.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1;
         });
 
         // HTTP/2 only for gRPC services
-        options.ListenLocalhost(5007, listenOptions =>
+        options.ListenAnyIP(5007, listenOptions =>
         {
             listenOptions.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http2;
         });
@@ -89,6 +90,20 @@ builder.Services.AddAuthentication(options =>
         ValidAudience = jwtAudience,
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
     };
+
+    options.Events = new JwtBearerEvents
+    {
+        OnMessageReceived = context =>
+        {
+            var accessToken = context.Request.Query["access_token"];
+            var path = context.HttpContext.Request.Path;
+            if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs/chat"))
+            {
+                context.Token = accessToken;
+            }
+            return Task.CompletedTask;
+        }
+    };
 });
 
 // Core Services
@@ -114,6 +129,9 @@ app.MapControllers();
 // gRPC endpoint
 app.MapGrpcService<CoreGrpcServiceImpl>();
 app.MapGrpcService<PlantGrpcService>();
+
+// SignalR Hub endpoint
+app.MapHub<ChatHub>("/hubs/chat");
 
 using (var scope = app.Services.CreateScope())
 {
