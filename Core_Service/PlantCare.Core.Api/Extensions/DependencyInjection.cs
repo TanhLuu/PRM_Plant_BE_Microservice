@@ -25,6 +25,10 @@ public static class DependencyInjection
         services.AddScoped<IConsultationService, ConsultationService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IDashboardService, DashboardService>();
+        services.AddScoped<IExpertService, ExpertService>();
+        services.AddScoped<IChatService, ChatService>();
+
+        services.AddSignalR();
 
         // gRPC Client for IAM Service
         services.AddGrpcClient<IAMGrpcService.IAMGrpcServiceClient>(options =>

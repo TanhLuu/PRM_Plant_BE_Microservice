@@ -71,3 +71,25 @@ public interface INotificationRepository
     Task MarkAsReadAsync(long id);
     Task MarkAllAsReadAsync(long userId);
 }
+
+public interface IExpertProfileRepository
+{
+    Task<ExpertProfile?> GetByUserIdAsync(long userId);
+    Task<IEnumerable<ExpertProfile>> GetAllAsync();
+    Task<ExpertProfile> AddAsync(ExpertProfile profile);
+    Task UpdateAsync(ExpertProfile profile);
+}
+
+public interface IExpertRatingRepository
+{
+    Task<ExpertRating?> GetByConsultationRequestIdAsync(long consultationRequestId);
+    Task<IEnumerable<ExpertRating>> GetByExpertIdAsync(long expertId);
+    Task<ExpertRating> AddAsync(ExpertRating rating);
+}
+
+public interface IChatMessageRepository
+{
+    Task<IEnumerable<ChatMessage>> GetByConsultationIdAsync(long consultationId, int page, int pageSize);
+    Task<ChatMessage> AddAsync(ChatMessage message);
+    Task MarkAsReadAsync(long consultationId, long readerId);
+}

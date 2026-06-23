@@ -99,3 +99,32 @@ public class UserNotificationSetting : BaseEntity
     public NotificationType NotificationType { get; set; }
     public bool IsEnabled { get; set; } = true;
 }
+
+public class ExpertProfile : AuditableEntity
+{
+    public long UserId { get; set; }
+    public string? Description { get; set; }
+    public string? Specialization { get; set; }
+    public double AverageRating { get; set; } = 0.0;
+    public int RatingCount { get; set; } = 0;
+}
+
+public class ExpertRating : BaseEntity
+{
+    public long ConsultationRequestId { get; set; }
+    public long UserId { get; set; }
+    public long ExpertId { get; set; }
+    public int RatingScore { get; set; }
+    public string? Comment { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+public class ChatMessage : BaseEntity
+{
+    public long ConsultationRequestId { get; set; }
+    public long SenderId { get; set; }
+    public string? Content { get; set; }
+    public string? AttachmentUrl { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public bool IsRead { get; set; } = false;
+}

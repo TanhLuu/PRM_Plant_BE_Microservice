@@ -18,6 +18,9 @@ public class CoreDbContext : DbContext
     public DbSet<ConsultationRequest> ConsultationRequests => Set<ConsultationRequest>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<UserNotificationSetting> UserNotificationSettings => Set<UserNotificationSetting>();
+    public DbSet<ExpertProfile> ExpertProfiles => Set<ExpertProfile>();
+    public DbSet<ExpertRating> ExpertRatings => Set<ExpertRating>();
+    public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -25,6 +28,25 @@ public class CoreDbContext : DbContext
         
         // Use core schema
         modelBuilder.HasDefaultSchema("core");
+
+        modelBuilder.Entity<ExpertProfile>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.UserId).IsUnique();
+        });
+
+        modelBuilder.Entity<ExpertRating>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.ConsultationRequestId).IsUnique();
+        });
+
+        modelBuilder.Entity<ChatMessage>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.ConsultationRequestId);
+            entity.HasIndex(e => new { e.ConsultationRequestId, e.CreatedAt });
+        });
 
         // PlantSpecies seed
         modelBuilder.Entity<PlantSpecies>().HasData(
@@ -41,6 +63,21 @@ public class CoreDbContext : DbContext
             new Symptom { Id = 4, SymptomName = "Dry Soil", Description = "Soil is dry" },
             new Symptom { Id = 5, SymptomName = "Root Rot", Description = "Roots appear brown/black" },
             new Symptom { Id = 6, SymptomName = "Pest Infestation", Description = "Signs of pests" }
+        );
+
+        // ExpertProfile seed
+        modelBuilder.Entity<ExpertProfile>().HasData(
+            new ExpertProfile
+            {
+                Id = 1,
+                UserId = 2,
+                Description = "Chuyên gia chăm sóc cây cảnh nhiệt đới với hơn 5 năm kinh nghiệm. Chuyên trị các loại bệnh cây trồng nhà kính.",
+                Specialization = "Cây cảnh nhiệt đới & Monstera",
+                AverageRating = 4.8,
+                RatingCount = 1,
+                CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+                IsDeleted = false
+            }
         );
     }
 }

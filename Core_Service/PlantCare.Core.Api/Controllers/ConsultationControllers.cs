@@ -13,10 +13,14 @@ namespace PlantCare.Core.Api.Controllers;
 public class ConsultationsController : ControllerBase
 {
     private readonly IConsultationService _consultationService;
+    private readonly IExpertService _expertService;
+    private readonly IChatService _chatService;
 
-    public ConsultationsController(IConsultationService consultationService)
+    public ConsultationsController(IConsultationService consultationService, IExpertService expertService, IChatService chatService)
     {
         _consultationService = consultationService;
+        _expertService = expertService;
+        _chatService = chatService;
     }
 
     [HttpPost]
@@ -30,6 +34,28 @@ public class ConsultationsController : ControllerBase
             return Ok(ApiResponse<ConsultationDto>.SuccessResult(consultation, "Consultation request created"));
         }
         catch (InvalidOperationException ex)
+        {
+            return BadRequest(ApiResponse<ConsultationDto>.ErrorResult(ex.Message));
+        }
+    }
+
+    [HttpGet("active-or-create/{expertId}")]
+    public async Task<ActionResult<ApiResponse<ConsultationDto>>> GetOrCreateActiveRequest(long expertId)
+    {
+        var userId = GetCurrentUserId();
+        if (userId == null) return Unauthorized();
+
+        try
+        {
+            var consultationId = await _chatService.GetOrCreateConsultationForChatAsync(userId.Value, expertId);
+            var consultation = await _consultationService.GetByIdAsync(consultationId);
+            if (consultation == null)
+            {
+                return NotFound(ApiResponse<ConsultationDto>.ErrorResult("Failed to resolve consultation."));
+            }
+            return Ok(ApiResponse<ConsultationDto>.SuccessResult(consultation));
+        }
+        catch (Exception ex)
         {
             return BadRequest(ApiResponse<ConsultationDto>.ErrorResult(ex.Message));
         }
@@ -50,6 +76,22 @@ public class ConsultationsController : ControllerBase
         var consultation = await _consultationService.GetByIdAsync(id);
         if (consultation == null) return NotFound(ApiResponse<ConsultationDto>.ErrorResult("Consultation not found"));
         return Ok(ApiResponse<ConsultationDto>.SuccessResult(consultation));
+    }
+
+    [HttpPost("{id}/rate")]
+    public async Task<ActionResult<ApiResponse<ExpertRatingDto>>> RateExpert(long id, [FromBody] RateExpertRequest request)
+    {
+        var userId = GetCurrentUserId();
+        if (userId == null) return Unauthorized();
+        try
+        {
+            var rating = await _expertService.RateExpertAsync(userId.Value, id, request);
+            return Ok(ApiResponse<ExpertRatingDto>.SuccessResult(rating, "Đánh giá chuyên gia thành công"));
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(ApiResponse<ExpertRatingDto>.ErrorResult(ex.Message));
+        }
     }
 
     private long? GetCurrentUserId()
