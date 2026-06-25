@@ -9,11 +9,13 @@ public class ChatService : IChatService
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly IIAMGrpcClient _iamGrpcClient;
+    private readonly INotificationService _notificationService;
 
-    public ChatService(IUnitOfWork unitOfWork, IIAMGrpcClient iamGrpcClient)
+    public ChatService(IUnitOfWork unitOfWork, IIAMGrpcClient iamGrpcClient, INotificationService notificationService)
     {
         _unitOfWork = unitOfWork;
         _iamGrpcClient = iamGrpcClient;
+        _notificationService = notificationService;
     }
 
     public async Task<IEnumerable<ChatMessageDto>> GetChatHistoryAsync(long userId, long consultationId, int page, int pageSize)
@@ -62,6 +64,31 @@ public class ChatService : IChatService
 
         await _unitOfWork.ChatMessages.AddAsync(message);
         await _unitOfWork.SaveChangesAsync();
+
+        long? receiverId = consultation.UserId == senderId
+            ? consultation.ExpertId
+            : consultation.UserId;
+
+        if (receiverId.HasValue)
+        {
+            var preview = string.IsNullOrWhiteSpace(message.Content)
+                ? "[Tệp đính kèm]"
+                : (message.Content!.Length > 50
+                    ? message.Content.Substring(0, 50) + "..."
+                    : message.Content);
+
+            await _notificationService.CreateAsync(new CreateNotificationRequest
+            {
+                UserId = receiverId.Value,
+                SenderId = senderId,
+                Title = "Tin nhắn mới",
+                Message = preview,
+                NotificationType = NotificationType.System,
+                Link = $"/consultations/{consultationId}/chat",
+                RelatedEntityType = "Chat",
+                RelatedEntityId = consultationId
+            });
+        }
 
         var sender = await _iamGrpcClient.GetUserByIdAsync(senderId);
         return MapToDto(message, sender?.FullName, sender?.AvatarUrl);

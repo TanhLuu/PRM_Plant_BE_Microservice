@@ -8,10 +8,12 @@ namespace PlantCare.Core.Application.Services;
 public class ConsultationService : IConsultationService
 {
     private readonly IUnitOfWork _unitOfWork;
+    private readonly INotificationService _notificationService;
 
-    public ConsultationService(IUnitOfWork unitOfWork)
+    public ConsultationService(IUnitOfWork unitOfWork, INotificationService notificationService)
     {
         _unitOfWork = unitOfWork;
+        _notificationService = notificationService;
     }
 
     public async Task<ConsultationDto> CreateRequestAsync(long userId, CreateConsultationRequest request)
@@ -65,6 +67,18 @@ public class ConsultationService : IConsultationService
         await _unitOfWork.Consultations.UpdateAsync(consultation);
         await _unitOfWork.SaveChangesAsync();
 
+        await _notificationService.CreateAsync(new CreateNotificationRequest
+        {
+            UserId = consultation.UserId,
+            SenderId = expertId,
+            Title = "Yêu cầu tư vấn đã được chấp nhận",
+            Message = "Chuyên gia đã chấp nhận yêu cầu tư vấn của bạn. Bạn có thể bắt đầu trò chuyện.",
+            NotificationType = NotificationType.ExpertAdvice,
+            Link = $"/consultations/{consultation.Id}",
+            RelatedEntityType = "Consultation",
+            RelatedEntityId = consultation.Id
+        });
+
         return MapToDto(consultation);
     }
 
@@ -86,6 +100,18 @@ public class ConsultationService : IConsultationService
         await _unitOfWork.Consultations.UpdateAsync(consultation);
         await _unitOfWork.SaveChangesAsync();
 
+        await _notificationService.CreateAsync(new CreateNotificationRequest
+        {
+            UserId = consultation.UserId,
+            SenderId = expertId,
+            Title = "Tư vấn đã hoàn thành",
+            Message = "Chuyên gia đã hoàn thành tư vấn cho bạn. Xem chi tiết để biết thêm.",
+            NotificationType = NotificationType.ConsultationResponse,
+            Link = $"/consultations/{consultation.Id}",
+            RelatedEntityType = "Consultation",
+            RelatedEntityId = consultation.Id
+        });
+
         return MapToDto(consultation);
     }
 
@@ -100,11 +126,11 @@ public class ConsultationService : IConsultationService
         {
             Id = request.Id,
             UserId = request.UserId,
-            UserName = null, // Will be fetched from IAM service
+            UserName = null,
             ExpertId = request.ExpertId,
-            ExpertName = null, // Will be fetched from IAM service
+            ExpertName = null,
             PlantId = request.PlantId,
-            PlantName = null, // Will be fetched from plant data
+            PlantName = null,
             Subject = request.Subject,
             Description = request.Description,
             ExpertNotes = request.ExpertNotes,
@@ -120,10 +146,12 @@ public class ConsultationService : IConsultationService
 public class NotificationService : INotificationService
 {
     private readonly IUnitOfWork _unitOfWork;
+    private readonly INotificationBroadcaster _broadcaster;
 
-    public NotificationService(IUnitOfWork unitOfWork)
+    public NotificationService(IUnitOfWork unitOfWork, INotificationBroadcaster broadcaster)
     {
         _unitOfWork = unitOfWork;
+        _broadcaster = broadcaster;
     }
 
     public async Task<IEnumerable<NotificationDto>> GetUserNotificationsAsync(long userId)
@@ -143,6 +171,33 @@ public class NotificationService : INotificationService
         return await _unitOfWork.Notifications.GetUnreadCountAsync(userId);
     }
 
+    public async Task<NotificationDto> CreateAsync(CreateNotificationRequest request)
+    {
+        var notification = new Notification
+        {
+            UserId = request.UserId,
+            SenderId = request.SenderId,
+            Title = request.Title,
+            Message = request.Message,
+            NotificationType = request.NotificationType,
+            Link = request.Link,
+            RelatedEntityType = request.RelatedEntityType,
+            RelatedEntityId = request.RelatedEntityId,
+            IsRead = false,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        var created = await _unitOfWork.Notifications.AddAsync(notification);
+        await _unitOfWork.SaveChangesAsync();
+
+        var dto = MapToDto(created);
+
+        // Push real-time notification to the user
+        await _broadcaster.BroadcastNotificationAsync(dto, request.UserId);
+
+        return dto;
+    }
+
     public async Task MarkAsReadAsync(long id)
     {
         await _unitOfWork.Notifications.MarkAsReadAsync(id);
@@ -155,17 +210,41 @@ public class NotificationService : INotificationService
         await _unitOfWork.SaveChangesAsync();
     }
 
+    public async Task DeleteAsync(long userId, long id)
+    {
+        var notif = await _unitOfWork.Notifications.GetByIdAsync(id);
+        if (notif == null)
+            throw new InvalidOperationException("Notification not found");
+
+        if (notif.UserId != userId)
+            throw new UnauthorizedAccessException("You are not allowed to delete this notification");
+
+        await _unitOfWork.Notifications.DeleteAsync(id);
+        await _unitOfWork.SaveChangesAsync();
+    }
+
+    public async Task DeleteAllAsync(long userId)
+    {
+        await _unitOfWork.Notifications.DeleteAllAsync(userId);
+        await _unitOfWork.SaveChangesAsync();
+    }
+
     private static NotificationDto MapToDto(Notification notification)
     {
         return new NotificationDto
         {
             Id = notification.Id,
             UserId = notification.UserId,
+            SenderId = notification.SenderId,
             Title = notification.Title,
             Message = notification.Message,
             NotificationType = notification.NotificationType?.ToString(),
+            Link = notification.Link,
             IsRead = notification.IsRead,
-            CreatedAt = notification.CreatedAt
+            CreatedAt = notification.CreatedAt,
+            ReadAt = notification.ReadAt,
+            RelatedEntityType = notification.RelatedEntityType,
+            RelatedEntityId = notification.RelatedEntityId
         };
     }
 }
