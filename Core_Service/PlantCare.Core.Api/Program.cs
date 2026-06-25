@@ -162,6 +162,11 @@ using (var scope = app.Services.CreateScope())
 
         try { await db.Database.ExecuteSqlRawAsync(@"CREATE SCHEMA IF NOT EXISTS core;"); } catch { }
         try { await db.Database.ExecuteSqlRawAsync(db.Database.GenerateCreateScript()); } catch { }
+        try { await db.Database.ExecuteSqlRawAsync(@"ALTER TABLE core.""Notifications"" ADD COLUMN IF NOT EXISTS ""Link"" text;"); } catch { }
+        try { await db.Database.ExecuteSqlRawAsync(@"ALTER TABLE core.""Notifications"" ADD COLUMN IF NOT EXISTS ""RelatedEntityType"" text;"); } catch { }
+        try { await db.Database.ExecuteSqlRawAsync(@"ALTER TABLE core.""Notifications"" ADD COLUMN IF NOT EXISTS ""RelatedEntityId"" bigint;"); } catch { }
+        try { await db.Database.ExecuteSqlRawAsync(@"ALTER TABLE core.""Notifications"" ADD COLUMN IF NOT EXISTS ""NotificationType"" integer;"); } catch { }
+        try { await db.Database.ExecuteSqlRawAsync(@"ALTER TABLE core.""Notifications"" ADD COLUMN IF NOT EXISTS ""ReadAt"" timestamp with time zone;"); } catch { }
     }
 }
 
