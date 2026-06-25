@@ -29,7 +29,14 @@ public static class DependencyInjection
         services.AddScoped<IExpertService, ExpertService>();
         services.AddScoped<IChatService, ChatService>();
 
-        services.AddSignalR();
+        services.AddSignalR(options =>
+        {
+            options.EnableDetailedErrors = true;
+        })
+        .AddJsonProtocol(options =>
+        {
+            options.PayloadSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
+        });
 
         // SignalR Broadcasters
         services.AddScoped<INotificationBroadcaster, NotificationBroadcaster>();
