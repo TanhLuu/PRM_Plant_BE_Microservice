@@ -91,10 +91,13 @@ public class ConsultationService : IConsultationService
         if (consultation.ExpertId != expertId)
             throw new UnauthorizedAccessException("You are not assigned to this consultation");
 
+        if (!Enum.TryParse<ConsultationStatus>(response.Status, true, out var parsedStatus))
+            throw new InvalidOperationException("Invalid status value");
+
         consultation.ExpertNotes = response.ExpertNotes;
         consultation.Recommendations = response.Recommendations;
-        consultation.Status = response.Status;
-        if (response.Status == ConsultationStatus.Completed)
+        consultation.Status = parsedStatus;
+        if (parsedStatus == ConsultationStatus.Completed)
             consultation.ResolvedAt = DateTime.UtcNow;
 
         await _unitOfWork.Consultations.UpdateAsync(consultation);
