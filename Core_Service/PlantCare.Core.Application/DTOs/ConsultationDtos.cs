@@ -39,5 +39,5 @@ public class ExpertConsultationResponse
 {
     public string? ExpertNotes { get; set; }
     public string? Recommendations { get; set; }
-    public ConsultationStatus Status { get; set; }
+    public string Status { get; set; } = string.Empty;
 }
