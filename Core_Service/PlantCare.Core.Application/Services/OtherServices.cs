@@ -9,18 +9,38 @@ public class ConsultationService : IConsultationService
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly INotificationService _notificationService;
+    private readonly IIAMGrpcClient _iamGrpcClient;
 
-    public ConsultationService(IUnitOfWork unitOfWork, INotificationService notificationService)
+    public ConsultationService(IUnitOfWork unitOfWork, INotificationService notificationService, IIAMGrpcClient iamGrpcClient)
     {
         _unitOfWork = unitOfWork;
         _notificationService = notificationService;
+        _iamGrpcClient = iamGrpcClient;
     }
 
     public async Task<ConsultationDto> CreateRequestAsync(long userId, CreateConsultationRequest request)
     {
+        // 1. Kiểm tra cây trồng hợp lệ và thuộc sở hữu của người dùng
+        var plant = await _unitOfWork.Plants.GetByIdAsync(request.PlantId);
+        if (plant == null || plant.UserId != userId)
+        {
+            throw new InvalidOperationException("Cây trồng không tồn tại hoặc không thuộc quyền sở hữu của bạn.");
+        }
+
+        // 2. Kiểm tra chuyên gia tư vấn hợp lệ nếu được chọn
+        if (request.ExpertId.HasValue)
+        {
+            var expert = await _iamGrpcClient.GetUserByIdAsync(request.ExpertId.Value);
+            if (expert == null || expert.Role != "Expert")
+            {
+                throw new InvalidOperationException("Chuyên gia tư vấn không tồn tại hoặc không hợp lệ.");
+            }
+        }
+
         var consultation = new ConsultationRequest
         {
             UserId = userId,
+            ExpertId = request.ExpertId,
             PlantId = request.PlantId,
             Subject = request.Subject,
             Description = request.Description,
@@ -32,25 +52,35 @@ public class ConsultationService : IConsultationService
         var created = await _unitOfWork.Consultations.AddAsync(consultation);
         await _unitOfWork.SaveChangesAsync();
 
-        return MapToDto(created);
+        return await MapToDtoAsync(created);
     }
 
     public async Task<IEnumerable<ConsultationDto>> GetUserRequestsAsync(long userId)
     {
         var consultations = await _unitOfWork.Consultations.GetByUserIdAsync(userId);
-        return consultations.Select(MapToDto);
+        var dtos = new List<ConsultationDto>();
+        foreach (var c in consultations)
+        {
+            dtos.Add(await MapToDtoAsync(c));
+        }
+        return dtos;
     }
 
     public async Task<ConsultationDto?> GetByIdAsync(long id)
     {
         var consultation = await _unitOfWork.Consultations.GetByIdAsync(id);
-        return consultation != null ? MapToDto(consultation) : null;
+        return consultation != null ? await MapToDtoAsync(consultation) : null;
     }
 
     public async Task<IEnumerable<ConsultationDto>> GetAllConsultationsAsync()
     {
         var consultations = await _unitOfWork.Consultations.GetAllAsync();
-        return consultations.Select(MapToDto);
+        var dtos = new List<ConsultationDto>();
+        foreach (var c in consultations)
+        {
+            dtos.Add(await MapToDtoAsync(c));
+        }
+        return dtos;
     }
 
     public async Task<ConsultationDto> AcceptRequestAsync(long expertId, long requestId)
@@ -79,7 +109,7 @@ public class ConsultationService : IConsultationService
             RelatedEntityId = consultation.Id
         });
 
-        return MapToDto(consultation);
+        return await MapToDtoAsync(consultation);
     }
 
     public async Task<ConsultationDto> CompleteRequestAsync(long expertId, long requestId, ExpertConsultationResponse response)
@@ -115,7 +145,7 @@ public class ConsultationService : IConsultationService
             RelatedEntityId = consultation.Id
         });
 
-        return MapToDto(consultation);
+        return await MapToDtoAsync(consultation);
     }
 
     public async Task<int> GetPendingCountAsync()
@@ -123,17 +153,17 @@ public class ConsultationService : IConsultationService
         return await _unitOfWork.Consultations.GetPendingCountAsync();
     }
 
-    private static ConsultationDto MapToDto(ConsultationRequest request)
+    private async Task<ConsultationDto> MapToDtoAsync(ConsultationRequest request)
     {
-        return new ConsultationDto
+        var dto = new ConsultationDto
         {
             Id = request.Id,
             UserId = request.UserId,
-            UserName = null,
+            UserName = "Người dùng",
             ExpertId = request.ExpertId,
             ExpertName = null,
             PlantId = request.PlantId,
-            PlantName = null,
+            PlantName = "Cây cảnh",
             Subject = request.Subject,
             Description = request.Description,
             ExpertNotes = request.ExpertNotes,
@@ -143,6 +173,52 @@ public class ConsultationService : IConsultationService
             ResolvedAt = request.ResolvedAt,
             CreatedAt = request.CreatedAt
         };
+
+        try
+        {
+            var plant = await _unitOfWork.Plants.GetByIdAsync(request.PlantId);
+            if (plant != null)
+            {
+                dto.PlantName = plant.PlantName;
+            }
+        }
+        catch { }
+
+        try
+        {
+            var user = await _iamGrpcClient.GetUserByIdAsync(request.UserId);
+            if (user != null)
+            {
+                dto.UserName = user.FullName;
+            }
+        }
+        catch { }
+
+        if (request.ExpertId.HasValue)
+        {
+            try
+            {
+                var expert = await _iamGrpcClient.GetUserByIdAsync(request.ExpertId.Value);
+                if (expert != null)
+                {
+                    dto.ExpertName = expert.FullName;
+                }
+            }
+            catch { }
+        }
+
+        try
+        {
+            var rating = await _unitOfWork.ExpertRatings.GetByConsultationRequestIdAsync(request.Id);
+            if (rating != null)
+            {
+                dto.RatingScore = rating.RatingScore;
+                dto.RatingComment = rating.Comment;
+            }
+        }
+        catch { }
+
+        return dto;
     }
 }
 
