@@ -196,6 +196,8 @@ public class NotificationRepository : INotificationRepository
         _dbSet = context.Set<Notification>();
     }
 
+    public async Task<Notification?> GetByIdAsync(long id) => await _dbSet.FindAsync(id);
+
     public async Task<IEnumerable<Notification>> GetByUserIdAsync(long userId) =>
         await _dbSet.Where(n => n.UserId == userId).OrderByDescending(n => n.CreatedAt).ToListAsync();
 
@@ -209,12 +211,29 @@ public class NotificationRepository : INotificationRepository
     public async Task MarkAsReadAsync(long id)
     {
         var notif = await _dbSet.FindAsync(id);
-        if (notif != null) notif.IsRead = true;
+        if (notif != null)
+        {
+            notif.IsRead = true;
+            notif.ReadAt = DateTime.UtcNow;
+        }
     }
     public async Task MarkAllAsReadAsync(long userId)
     {
         var notifs = await _dbSet.Where(n => n.UserId == userId && !n.IsRead).ToListAsync();
-        notifs.ForEach(n => n.IsRead = true);
+        var now = DateTime.UtcNow;
+        notifs.ForEach(n => { n.IsRead = true; n.ReadAt = now; });
+    }
+
+    public async Task DeleteAsync(long id)
+    {
+        var notif = await _dbSet.FindAsync(id);
+        if (notif != null) _dbSet.Remove(notif);
+    }
+
+    public async Task DeleteAllAsync(long userId)
+    {
+        var notifs = await _dbSet.Where(n => n.UserId == userId).ToListAsync();
+        _dbSet.RemoveRange(notifs);
     }
 }
 

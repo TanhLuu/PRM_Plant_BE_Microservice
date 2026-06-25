@@ -165,8 +165,18 @@ public class OcelotConfigurationTests
         var routes = root.GetProperty("Routes");
         foreach (var route in routes.EnumerateArray())
         {
+            var downstreamPath = route.GetProperty("DownstreamPathTemplate").GetString();
             var scheme = route.GetProperty("DownstreamScheme").GetString();
-            Assert.Equal("http", scheme);
+            
+            // SignalR hubs use WebSocket (ws://) for actual connections, HTTP for negotiate
+            if (downstreamPath != null && downstreamPath == "/hubs/chat")
+            {
+                Assert.Equal("ws", scheme);
+            }
+            else
+            {
+                Assert.Equal("http", scheme);
+            }
         }
     }
 }

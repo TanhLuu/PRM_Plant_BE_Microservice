@@ -4,8 +4,9 @@ using Ocelot.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Load Ocelot configuration
-builder.Configuration.AddJsonFile("ocelot.json", optional: false, reloadOnChange: true);
+// Load Ocelot configuration - use local config for development
+var configFile = builder.Environment.IsDevelopment() ? "ocelot.local.json" : "ocelot.json";
+builder.Configuration.AddJsonFile(configFile, optional: false, reloadOnChange: true);
 
 // Http Client với SSL bypass
 builder.Services.AddHttpClient("iam-service", client =>
@@ -28,7 +29,7 @@ builder.Services.AddHttpClient("ai-service", client =>
 
 builder.Services.AddHttpClient("core-service", client =>
 {
-    client.BaseAddress = new Uri("https://localhost:5002");
+    client.BaseAddress = new Uri("http://localhost:5005");
     client.DefaultRequestHeaders.Add("Accept", "application/json");
 }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
 {

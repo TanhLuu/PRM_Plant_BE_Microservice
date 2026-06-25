@@ -64,12 +64,15 @@ public interface IConsultationRepository
 
 public interface INotificationRepository
 {
+    Task<Notification?> GetByIdAsync(long id);
     Task<IEnumerable<Notification>> GetByUserIdAsync(long userId);
     Task<IEnumerable<Notification>> GetUnreadByUserIdAsync(long userId);
     Task<int> GetUnreadCountAsync(long userId);
     Task<Notification> AddAsync(Notification notification);
     Task MarkAsReadAsync(long id);
     Task MarkAllAsReadAsync(long userId);
+    Task DeleteAsync(long id);
+    Task DeleteAllAsync(long userId);
 }
 
 public interface IExpertProfileRepository

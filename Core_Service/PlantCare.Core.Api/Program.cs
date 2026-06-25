@@ -97,7 +97,9 @@ builder.Services.AddAuthentication(options =>
         {
             var accessToken = context.Request.Query["access_token"];
             var path = context.HttpContext.Request.Path;
-            if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs/chat"))
+            if (!string.IsNullOrEmpty(accessToken) &&
+                (path.StartsWithSegments("/hubs/chat") ||
+                 path.StartsWithSegments("/hubs/notification")))
             {
                 context.Token = accessToken;
             }
@@ -130,8 +132,9 @@ app.MapControllers();
 app.MapGrpcService<CoreGrpcServiceImpl>();
 app.MapGrpcService<PlantGrpcService>();
 
-// SignalR Hub endpoint
+// SignalR Hub endpoints
 app.MapHub<ChatHub>("/hubs/chat");
+app.MapHub<NotificationHub>("/hubs/notification");
 
 using (var scope = app.Services.CreateScope())
 {

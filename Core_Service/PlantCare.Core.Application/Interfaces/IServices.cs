@@ -70,8 +70,11 @@ public interface INotificationService
     Task<IEnumerable<NotificationDto>> GetUserNotificationsAsync(long userId);
     Task<IEnumerable<NotificationDto>> GetUnreadNotificationsAsync(long userId);
     Task<int> GetUnreadCountAsync(long userId);
+    Task<NotificationDto> CreateAsync(CreateNotificationRequest request);
     Task MarkAsReadAsync(long id);
     Task MarkAllAsReadAsync(long userId);
+    Task DeleteAsync(long userId, long id);
+    Task DeleteAllAsync(long userId);
 }
 
 public interface IDashboardService

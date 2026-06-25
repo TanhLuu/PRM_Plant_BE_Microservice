@@ -174,6 +174,19 @@ namespace PlantCare.Core.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("ExpertProfiles", "core");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1L,
+                            AverageRating = 4.7999999999999998,
+                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Chuyên gia chăm sóc cây cảnh nhiệt đới với hơn 5 năm kinh nghiệm. Chuyên trị các loại bệnh cây trồng nhà kính.",
+                            IsDeleted = false,
+                            RatingCount = 1,
+                            Specialization = "Cây cảnh nhiệt đới & Monstera",
+                            UserId = 2L
+                        });
                 });
 
             modelBuilder.Entity("PlantCare.Core.Domain.Entities.ExpertRating", b =>
@@ -224,12 +237,27 @@ namespace PlantCare.Core.Infrastructure.Migrations
                     b.Property<bool>("IsRead")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("Link")
+                        .HasColumnType("text");
+
                     b.Property<string>("Message")
                         .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<int?>("NotificationType")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("RelatedEntityId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("RelatedEntityType")
+                        .HasColumnType("text");
+
+                    b.Property<long?>("SenderId")
+                        .HasColumnType("bigint");
 
                     b.Property<string>("Title")
                         .IsRequired()

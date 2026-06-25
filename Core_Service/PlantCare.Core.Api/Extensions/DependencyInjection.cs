@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using PlantCare.Core.Application.Interfaces;
 using PlantCare.Core.Application.Services;
+using PlantCare.Core.Api.Services;
 using PlantCare.Core.Infrastructure;
 using PlantCare.Core.Infrastructure.Data;
 using PlantCare.Shared.Contracts.Protos.IAM;
@@ -29,6 +30,9 @@ public static class DependencyInjection
         services.AddScoped<IChatService, ChatService>();
 
         services.AddSignalR();
+
+        // SignalR Broadcasters
+        services.AddScoped<INotificationBroadcaster, NotificationBroadcaster>();
 
         // gRPC Client for IAM Service
         services.AddGrpcClient<IAMGrpcService.IAMGrpcServiceClient>(options =>
