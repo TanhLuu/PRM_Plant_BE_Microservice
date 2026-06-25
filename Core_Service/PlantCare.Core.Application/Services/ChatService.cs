@@ -42,6 +42,9 @@ public class ChatService : IChatService
 
     public async Task<ChatMessageDto> SaveMessageAsync(long senderId, long consultationId, SendMessageRequest request)
     {
+        if (request == null)
+            throw new ArgumentNullException(nameof(request), "SendMessageRequest cannot be null.");
+
         if (string.IsNullOrWhiteSpace(request.Content) && string.IsNullOrWhiteSpace(request.AttachmentUrl))
             throw new ArgumentException("Message must contain text or an attachment.");
 
@@ -65,33 +68,55 @@ public class ChatService : IChatService
         await _unitOfWork.ChatMessages.AddAsync(message);
         await _unitOfWork.SaveChangesAsync();
 
+        // Gửi notification cho người nhận (fire-and-forget, không block SendMessage)
         long? receiverId = consultation.UserId == senderId
             ? consultation.ExpertId
             : consultation.UserId;
 
         if (receiverId.HasValue)
         {
-            var preview = string.IsNullOrWhiteSpace(message.Content)
-                ? "[Tệp đính kèm]"
-                : (message.Content!.Length > 50
-                    ? message.Content.Substring(0, 50) + "..."
-                    : message.Content);
-
-            await _notificationService.CreateAsync(new CreateNotificationRequest
+            try
             {
-                UserId = receiverId.Value,
-                SenderId = senderId,
-                Title = "Tin nhắn mới",
-                Message = preview,
-                NotificationType = NotificationType.System,
-                Link = $"/consultations/{consultationId}/chat",
-                RelatedEntityType = "Chat",
-                RelatedEntityId = consultationId
-            });
+                var preview = string.IsNullOrWhiteSpace(message.Content)
+                    ? "[Tệp đính kèm]"
+                    : (message.Content!.Length > 50
+                        ? message.Content.Substring(0, 50) + "..."
+                        : message.Content);
+
+                await _notificationService.CreateAsync(new CreateNotificationRequest
+                {
+                    UserId = receiverId.Value,
+                    SenderId = senderId,
+                    Title = "Tin nhắn mới",
+                    Message = preview,
+                    NotificationType = NotificationType.System,
+                    Link = $"/consultations/{consultationId}/chat",
+                    RelatedEntityType = "Chat",
+                    RelatedEntityId = consultationId
+                });
+            }
+            catch (Exception ex)
+            {
+                // Không để lỗi notification phá vỡ việc gửi tin nhắn
+                Console.WriteLine($"[ChatService] Warning: Failed to create notification for message: {ex.Message}");
+            }
         }
 
-        var sender = await _iamGrpcClient.GetUserByIdAsync(senderId);
-        return MapToDto(message, sender?.FullName, sender?.AvatarUrl);
+        // Lấy thông tin sender để trả về DTO (có thể null nếu gRPC lỗi)
+        string? senderName = null;
+        string? senderAvatarUrl = null;
+        try
+        {
+            var sender = await _iamGrpcClient.GetUserByIdAsync(senderId);
+            senderName = sender?.FullName;
+            senderAvatarUrl = sender?.AvatarUrl;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[ChatService] Warning: Failed to get sender info via gRPC: {ex.Message}");
+        }
+
+        return MapToDto(message, senderName, senderAvatarUrl);
     }
 
     public async Task MarkAsReadAsync(long consultationId, long readerId)
