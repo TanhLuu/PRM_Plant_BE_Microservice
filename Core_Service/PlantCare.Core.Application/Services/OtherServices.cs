@@ -1,3 +1,4 @@
+using System.Linq;
 using PlantCare.Core.Application.DTOs;
 using PlantCare.Core.Application.Interfaces;
 using PlantCare.Core.Domain.Entities;
@@ -97,17 +98,25 @@ public class ConsultationService : IConsultationService
         await _unitOfWork.Consultations.UpdateAsync(consultation);
         await _unitOfWork.SaveChangesAsync();
 
-        await _notificationService.CreateAsync(new CreateNotificationRequest
+        // Notification is non-critical — do not propagate notification failures
+        try
         {
-            UserId = consultation.UserId,
-            SenderId = expertId,
-            Title = "Yêu cầu tư vấn đã được chấp nhận",
-            Message = "Chuyên gia đã chấp nhận yêu cầu tư vấn của bạn. Bạn có thể bắt đầu trò chuyện.",
-            NotificationType = NotificationType.ExpertAdvice,
-            Link = $"/consultations/{consultation.Id}",
-            RelatedEntityType = "Consultation",
-            RelatedEntityId = consultation.Id
-        });
+            await _notificationService.CreateAsync(new CreateNotificationRequest
+            {
+                UserId = consultation.UserId,
+                SenderId = expertId,
+                Title = "Yêu cầu tư vấn đã được chấp nhận",
+                Message = "Chuyên gia đã chấp nhận yêu cầu tư vấn của bạn. Bạn có thể bắt đầu trò chuyện.",
+                NotificationType = NotificationType.ExpertAdvice,
+                Link = $"/consultations/{consultation.Id}",
+                RelatedEntityType = "Consultation",
+                RelatedEntityId = consultation.Id
+            });
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[AcceptRequest] Failed to send notification for consultation {requestId}: {ex.Message}");
+        }
 
         return await MapToDtoAsync(consultation);
     }
@@ -122,28 +131,61 @@ public class ConsultationService : IConsultationService
             throw new UnauthorizedAccessException("You are not assigned to this consultation");
 
         if (!Enum.TryParse<ConsultationStatus>(response.Status, true, out var parsedStatus))
-            throw new InvalidOperationException("Invalid status value");
+            throw new InvalidOperationException("Trạng thái không hợp lệ.");
+
+        // Chuyên gia chỉ được phép Hoàn thành hoặc Từ chối
+        if (parsedStatus != ConsultationStatus.Completed && parsedStatus != ConsultationStatus.Rejected)
+            throw new InvalidOperationException("Chuyên gia chỉ được phép đặt trạng thái Completed hoặc Rejected.");
+
+        // Kiểm tra xem đã nhắn tin trao đổi chưa
+        var messages = await _unitOfWork.ChatMessages.GetByConsultationIdAsync(requestId, 1, 1);
+        bool hasMessages = messages != null && messages.Any();
+
+        if (parsedStatus == ConsultationStatus.Completed && !hasMessages)
+            throw new InvalidOperationException("Không thể hoàn thành yêu cầu tư vấn khi chưa có tin nhắn trao đổi.");
+
+        if (parsedStatus == ConsultationStatus.Rejected && hasMessages)
+            throw new InvalidOperationException("Không thể từ chối yêu cầu tư vấn sau khi đã nhắn tin.");
 
         consultation.ExpertNotes = response.ExpertNotes;
         consultation.Recommendations = response.Recommendations;
         consultation.Status = parsedStatus;
-        if (parsedStatus == ConsultationStatus.Completed)
+
+        // Set resolved timestamp for both Completed and Rejected
+        if (parsedStatus == ConsultationStatus.Completed || parsedStatus == ConsultationStatus.Rejected)
             consultation.ResolvedAt = DateTime.UtcNow;
 
         await _unitOfWork.Consultations.UpdateAsync(consultation);
         await _unitOfWork.SaveChangesAsync();
 
-        await _notificationService.CreateAsync(new CreateNotificationRequest
+        // Notification is non-critical — do not let a notification failure
+        // roll back the consultation status change.
+        try
         {
-            UserId = consultation.UserId,
-            SenderId = expertId,
-            Title = "Tư vấn đã hoàn thành",
-            Message = "Chuyên gia đã hoàn thành tư vấn cho bạn. Xem chi tiết để biết thêm.",
-            NotificationType = NotificationType.ConsultationResponse,
-            Link = $"/consultations/{consultation.Id}",
-            RelatedEntityType = "Consultation",
-            RelatedEntityId = consultation.Id
-        });
+            var title = parsedStatus == ConsultationStatus.Completed
+                ? "Tư vấn đã hoàn thành"
+                : "Yêu cầu tư vấn đã bị từ chối";
+            var message = parsedStatus == ConsultationStatus.Completed
+                ? "Chuyên gia đã hoàn thành tư vấn cho bạn. Xem chi tiết để biết thêm."
+                : "Rất tiếc, chuyên gia đã từ chối yêu cầu tư vấn của bạn.";
+
+            await _notificationService.CreateAsync(new CreateNotificationRequest
+            {
+                UserId = consultation.UserId,
+                SenderId = expertId,
+                Title = title,
+                Message = message,
+                NotificationType = NotificationType.ConsultationResponse,
+                Link = $"/consultations/{consultation.Id}",
+                RelatedEntityType = "Consultation",
+                RelatedEntityId = consultation.Id
+            });
+        }
+        catch (Exception ex)
+        {
+            // Log but do not propagate — consultation is already saved
+            Console.Error.WriteLine($"[CompleteRequest] Failed to send notification for consultation {requestId}: {ex.Message}");
+        }
 
         return await MapToDtoAsync(consultation);
     }

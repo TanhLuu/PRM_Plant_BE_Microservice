@@ -141,10 +141,23 @@ public class ExpertController : ControllerBase
     {
         var expertId = GetCurrentUserId();
         if (expertId == null) return Unauthorized();
+
+        // Chuyên gia chỉ được phép chọn Completed hoặc Rejected
+        var allowedStatuses = new[] { "Completed", "Rejected" };
+        if (string.IsNullOrWhiteSpace(response.Status) || !allowedStatuses.Contains(response.Status, StringComparer.OrdinalIgnoreCase))
+        {
+            return BadRequest(ApiResponse<ConsultationDto>.ErrorResult(
+                "Trạng thái không hợp lệ. Chỉ được phép: Completed hoặc Rejected."));
+        }
+
         try
         {
             var consultation = await _consultationService.CompleteRequestAsync(expertId.Value, id, response);
             return Ok(ApiResponse<ConsultationDto>.SuccessResult(consultation, "Request completed"));
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(403, ApiResponse<ConsultationDto>.ErrorResult(ex.Message));
         }
         catch (Exception ex)
         {
