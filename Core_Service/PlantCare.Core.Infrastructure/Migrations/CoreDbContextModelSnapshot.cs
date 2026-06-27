@@ -51,6 +51,62 @@ namespace PlantCare.Core.Infrastructure.Migrations
                     b.HasIndex("PlantId");
 
                     b.ToTable("CareLogs", "core");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1L,
+                            ActionDate = new DateTime(2026, 6, 22, 9, 0, 0, 0, DateTimeKind.Utc),
+                            ActionType = 0,
+                            CreatedAt = new DateTime(2026, 6, 22, 9, 0, 0, 0, DateTimeKind.Utc),
+                            Notes = "Tưới 200ml nước, đất đã khô.",
+                            PlantId = 1L
+                        },
+                        new
+                        {
+                            Id = 2L,
+                            ActionDate = new DateTime(2026, 5, 10, 9, 0, 0, 0, DateTimeKind.Utc),
+                            ActionType = 1,
+                            CreatedAt = new DateTime(2026, 5, 10, 9, 0, 0, 0, DateTimeKind.Utc),
+                            Notes = "Bón phân NPK 20-20-15.",
+                            PlantId = 1L
+                        },
+                        new
+                        {
+                            Id = 3L,
+                            ActionDate = new DateTime(2026, 6, 15, 8, 0, 0, 0, DateTimeKind.Utc),
+                            ActionType = 0,
+                            CreatedAt = new DateTime(2026, 6, 15, 8, 0, 0, 0, DateTimeKind.Utc),
+                            Notes = "Tưới nhẹ, đất vẫn còn ẩm.",
+                            PlantId = 2L
+                        },
+                        new
+                        {
+                            Id = 4L,
+                            ActionDate = new DateTime(2026, 6, 24, 7, 30, 0, 0, DateTimeKind.Utc),
+                            ActionType = 0,
+                            CreatedAt = new DateTime(2026, 6, 24, 7, 30, 0, 0, DateTimeKind.Utc),
+                            Notes = "Tưới 150ml nước.",
+                            PlantId = 3L
+                        },
+                        new
+                        {
+                            Id = 5L,
+                            ActionDate = new DateTime(2026, 6, 18, 7, 30, 0, 0, DateTimeKind.Utc),
+                            ActionType = 4,
+                            CreatedAt = new DateTime(2026, 6, 18, 7, 30, 0, 0, DateTimeKind.Utc),
+                            Notes = "Phun thuốc trừ rệp, lá có dấu hiệu bị côn trùng.",
+                            PlantId = 3L
+                        },
+                        new
+                        {
+                            Id = 6L,
+                            ActionDate = new DateTime(2026, 6, 10, 10, 0, 0, 0, DateTimeKind.Utc),
+                            ActionType = 2,
+                            CreatedAt = new DateTime(2026, 6, 10, 10, 0, 0, 0, DateTimeKind.Utc),
+                            Notes = "Cắt tỉa lá vàng, dây leo đã dài.",
+                            PlantId = 4L
+                        });
                 });
 
             modelBuilder.Entity("PlantCare.Core.Domain.Entities.ChatMessage", b =>
@@ -330,6 +386,73 @@ namespace PlantCare.Core.Infrastructure.Migrations
                     b.HasIndex("SpeciesId");
 
                     b.ToTable("Plants", "core");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1L,
+                            AcquiredDate = new DateTime(2024, 3, 15, 0, 0, 0, 0, DateTimeKind.Utc),
+                            CreatedAt = new DateTime(2024, 3, 15, 0, 0, 0, 0, DateTimeKind.Utc),
+                            CurrentHealthScore = (byte)85,
+                            ImageUrl = "https://example.com/plants/monstera1.jpg",
+                            IsDeleted = false,
+                            LastFertilizedAt = new DateTime(2026, 5, 10, 9, 0, 0, 0, DateTimeKind.Utc),
+                            LastWateredAt = new DateTime(2026, 6, 22, 9, 0, 0, 0, DateTimeKind.Utc),
+                            Location = "Phòng khách",
+                            NextWateringAt = new DateTime(2026, 6, 29, 9, 0, 0, 0, DateTimeKind.Utc),
+                            Notes = "Cây trồng đầu tiên, tưới nước đều đặn mỗi tuần.",
+                            PlantName = "Monstera của mẹ",
+                            SpeciesId = 1L,
+                            UserId = 3L
+                        },
+                        new
+                        {
+                            Id = 2L,
+                            AcquiredDate = new DateTime(2024, 5, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            CreatedAt = new DateTime(2024, 5, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            CurrentHealthScore = (byte)92,
+                            IsDeleted = false,
+                            LastWateredAt = new DateTime(2026, 6, 15, 8, 0, 0, 0, DateTimeKind.Utc),
+                            Location = "Phòng làm việc",
+                            NextWateringAt = new DateTime(2026, 6, 29, 8, 0, 0, 0, DateTimeKind.Utc),
+                            Notes = "Rất dễ chăm, ít cần tưới.",
+                            PlantName = "Snake Plant bàn làm việc",
+                            SpeciesId = 2L,
+                            UserId = 3L
+                        },
+                        new
+                        {
+                            Id = 3L,
+                            AcquiredDate = new DateTime(2024, 6, 10, 0, 0, 0, 0, DateTimeKind.Utc),
+                            CreatedAt = new DateTime(2024, 6, 10, 0, 0, 0, 0, DateTimeKind.Utc),
+                            CurrentHealthScore = (byte)78,
+                            ImageUrl = "https://example.com/plants/pothos1.jpg",
+                            IsDeleted = false,
+                            LastFertilizedAt = new DateTime(2026, 4, 20, 7, 30, 0, 0, DateTimeKind.Utc),
+                            LastWateredAt = new DateTime(2026, 6, 24, 7, 30, 0, 0, DateTimeKind.Utc),
+                            Location = "Ban công",
+                            NextWateringAt = new DateTime(2026, 7, 1, 7, 30, 0, 0, DateTimeKind.Utc),
+                            Notes = "Lá hơi vàng gần đây, cần theo dõi.",
+                            PlantName = "Pothos ban công",
+                            SpeciesId = 3L,
+                            UserId = 3L
+                        },
+                        new
+                        {
+                            Id = 4L,
+                            AcquiredDate = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            CurrentHealthScore = (byte)95,
+                            IsDeleted = false,
+                            LastFertilizedAt = new DateTime(2026, 5, 20, 10, 0, 0, 0, DateTimeKind.Utc),
+                            LastWateredAt = new DateTime(2026, 6, 25, 10, 0, 0, 0, DateTimeKind.Utc),
+                            Location = "Văn phòng admin",
+                            NextWateringAt = new DateTime(2026, 7, 2, 10, 0, 0, 0, DateTimeKind.Utc),
+                            Notes = "Cây trang trí văn phòng.",
+                            PlantName = "Monstera văn phòng",
+                            SpeciesId = 1L,
+                            UserId = 1L
+                        });
                 });
 
             modelBuilder.Entity("PlantCare.Core.Domain.Entities.PlantSpecies", b =>
@@ -441,6 +564,35 @@ namespace PlantCare.Core.Infrastructure.Migrations
                     b.HasIndex("SymptomId");
 
                     b.ToTable("PlantSymptoms", "core");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1L,
+                            Notes = "Một vài lá phía dưới chuyển vàng.",
+                            PlantId = 1L,
+                            RecordedAt = new DateTime(2026, 6, 20, 9, 0, 0, 0, DateTimeKind.Utc),
+                            SeverityLevel = 1,
+                            SymptomId = 1
+                        },
+                        new
+                        {
+                            Id = 2L,
+                            Notes = "Nhiều lá vàng, kiểm tra độ ẩm đất.",
+                            PlantId = 3L,
+                            RecordedAt = new DateTime(2026, 6, 23, 7, 30, 0, 0, DateTimeKind.Utc),
+                            SeverityLevel = 2,
+                            SymptomId = 1
+                        },
+                        new
+                        {
+                            Id = 3L,
+                            Notes = "Phát hiện rệp ở mặt dưới lá.",
+                            PlantId = 3L,
+                            RecordedAt = new DateTime(2026, 6, 18, 7, 30, 0, 0, DateTimeKind.Utc),
+                            SeverityLevel = 3,
+                            SymptomId = 6
+                        });
                 });
 
             modelBuilder.Entity("PlantCare.Core.Domain.Entities.Symptom", b =>
@@ -521,6 +673,50 @@ namespace PlantCare.Core.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("UserNotificationSettings", "core");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1L,
+                            IsEnabled = true,
+                            NotificationType = 0,
+                            UserId = 3L
+                        },
+                        new
+                        {
+                            Id = 2L,
+                            IsEnabled = true,
+                            NotificationType = 1,
+                            UserId = 3L
+                        },
+                        new
+                        {
+                            Id = 3L,
+                            IsEnabled = true,
+                            NotificationType = 2,
+                            UserId = 3L
+                        },
+                        new
+                        {
+                            Id = 4L,
+                            IsEnabled = false,
+                            NotificationType = 3,
+                            UserId = 3L
+                        },
+                        new
+                        {
+                            Id = 5L,
+                            IsEnabled = true,
+                            NotificationType = 4,
+                            UserId = 3L
+                        },
+                        new
+                        {
+                            Id = 6L,
+                            IsEnabled = true,
+                            NotificationType = 5,
+                            UserId = 1L
+                        });
                 });
 
             modelBuilder.Entity("PlantCare.Core.Domain.Entities.CareLog", b =>
