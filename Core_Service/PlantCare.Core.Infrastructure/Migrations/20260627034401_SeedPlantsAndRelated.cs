@@ -63,6 +63,12 @@ namespace PlantCare.Core.Infrastructure.Migrations
                     { 2L, "Nhiều lá vàng, kiểm tra độ ẩm đất.", 3L, new DateTime(2026, 6, 23, 7, 30, 0, 0, DateTimeKind.Utc), 2, 1 },
                     { 3L, "Phát hiện rệp ở mặt dưới lá.", 3L, new DateTime(2026, 6, 18, 7, 30, 0, 0, DateTimeKind.Utc), 3, 6 }
                 });
+
+            // Sync sequence after seeding Plants table
+            migrationBuilder.Sql("SELECT setval('core.\"Plants_Id_seq\"', (SELECT MAX(\"Id\") FROM core.\"Plants\"));");
+            migrationBuilder.Sql("SELECT setval('core.\"CareLogs_Id_seq\"', (SELECT MAX(\"Id\") FROM core.\"CareLogs\"));");
+            migrationBuilder.Sql("SELECT setval('core.\"PlantSymptoms_Id_seq\"', (SELECT MAX(\"Id\") FROM core.\"PlantSymptoms\"));");
+            migrationBuilder.Sql("SELECT setval('core.\"UserNotificationSettings_Id_seq\"', (SELECT MAX(\"Id\") FROM core.\"UserNotificationSettings\"));");
         }
 
         /// <inheritdoc />
