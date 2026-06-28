@@ -44,7 +44,7 @@ public class AuthServiceTests
     #region RegisterAsync Tests
 
     [Fact]
-    public async Task RegisterAsync_CreatesUserWithInactiveStatus_AndSendsVerificationCode()
+    public async Task RegisterAsync_CreatesUser_WithActiveStatus()
     {
         // Arrange
         var request = new RegisterRequest
@@ -66,16 +66,13 @@ public class AuthServiceTests
         result.Should().NotBeNull();
         result.User.Email.Should().Be(request.Email);
         result.User.FullName.Should().Be(request.FullName);
-        result.User.IsActive.Should().BeFalse();
+        result.User.IsActive.Should().BeTrue();
         result.User.Role.Should().Be("User");
         result.AccessToken.Should().BeEmpty();
         result.RefreshToken.Should().BeEmpty();
 
         _userRepoMock.Verify(r => r.AddAsync(It.IsAny<User>()), Times.Once);
-        _verificationCodeRepoMock.Verify(r => r.AddAsync(It.IsAny<VerificationCode>()), Times.Once);
-        _emailServiceMock.Verify(e => e.SendVerificationCodeAsync(
-            request.Email, request.FullName, It.IsAny<string>(), VerificationCodeType.Registration), Times.Once);
-        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(), Times.Exactly(2));
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(), Times.Once);
     }
 
     [Fact]
@@ -370,85 +367,7 @@ public class AuthServiceTests
 
     #endregion
 
-    #region VerifyEmailAsync Tests
-
-    [Fact]
-    public async Task VerifyEmailAsync_ActivatesUser_WhenCodeIsValid()
-    {
-        // Arrange
-        var user = CreateTestUser(1, "test@example.com", "Test123!", isActive: false);
-        var verificationCode = new VerificationCode
-        {
-            Id = 1, UserId = 1, Code = "123456",
-            Type = VerificationCodeType.Registration,
-            ExpiredAt = DateTime.UtcNow.AddMinutes(5), IsUsed = false
-        };
-
-        _userRepoMock.Setup(r => r.GetByEmailAsync(user.Email)).ReturnsAsync(user);
-        _verificationCodeRepoMock.Setup(r => r.GetValidCodeAsync(1, "123456", VerificationCodeType.Registration))
-            .ReturnsAsync(verificationCode);
-
-        // Act
-        await _sut.VerifyEmailAsync(new VerifyEmailRequest { Email = user.Email, Code = "123456" });
-
-        // Assert
-        user.IsActive.Should().BeTrue();
-        _verificationCodeRepoMock.Verify(r => r.MarkAsUsedAsync(verificationCode), Times.Once);
-        _userRepoMock.Verify(r => r.UpdateAsync(user), Times.Once);
-        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(), Times.Once);
-    }
-
-    [Fact]
-    public async Task VerifyEmailAsync_ThrowsException_WhenUserNotFound()
-    {
-        _userRepoMock.Setup(r => r.GetByEmailAsync("nonexistent@example.com")).ReturnsAsync((User?)null);
-
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _sut.VerifyEmailAsync(new VerifyEmailRequest { Email = "nonexistent@example.com", Code = "123456" }));
-        ex.Message.Should().Be("User not found");
-    }
-
-    [Fact]
-    public async Task VerifyEmailAsync_ThrowsException_WhenEmailAlreadyVerified()
-    {
-        var user = CreateTestUser(1, "test@example.com", "Test123!", isActive: true);
-        _userRepoMock.Setup(r => r.GetByEmailAsync(user.Email)).ReturnsAsync(user);
-
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _sut.VerifyEmailAsync(new VerifyEmailRequest { Email = user.Email, Code = "123456" }));
-        ex.Message.Should().Be("Email is already verified");
-    }
-
-    [Fact]
-    public async Task VerifyEmailAsync_ThrowsException_WhenCodeIsInvalid()
-    {
-        var user = CreateTestUser(1, "test@example.com", "Test123!", isActive: false);
-        _userRepoMock.Setup(r => r.GetByEmailAsync(user.Email)).ReturnsAsync(user);
-        _verificationCodeRepoMock.Setup(r => r.GetValidCodeAsync(1, "000000", VerificationCodeType.Registration))
-            .ReturnsAsync((VerificationCode?)null);
-
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _sut.VerifyEmailAsync(new VerifyEmailRequest { Email = user.Email, Code = "000000" }));
-        ex.Message.Should().Be("Invalid or expired verification code");
-    }
-
-    #endregion
-
     #region ResendVerificationCodeAsync Tests
-
-    [Fact]
-    public async Task ResendVerificationCodeAsync_SendsNewCode_WhenUserExistsAndNotVerified()
-    {
-        var user = CreateTestUser(1, "test@example.com", "Test123!", isActive: false);
-        _userRepoMock.Setup(r => r.GetByEmailAsync(user.Email)).ReturnsAsync(user);
-
-        await _sut.ResendVerificationCodeAsync(new ResendVerificationCodeRequest { Email = user.Email });
-
-        _verificationCodeRepoMock.Verify(r => r.InvalidatePreviousCodesAsync(1, VerificationCodeType.Registration), Times.Once);
-        _verificationCodeRepoMock.Verify(r => r.AddAsync(It.IsAny<VerificationCode>()), Times.Once);
-        _emailServiceMock.Verify(e => e.SendVerificationCodeAsync(
-            user.Email, user.FullName, It.IsAny<string>(), VerificationCodeType.Registration), Times.Once);
-    }
 
     [Fact]
     public async Task ResendVerificationCodeAsync_ThrowsException_WhenUserNotFound()
@@ -458,17 +377,6 @@ public class AuthServiceTests
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(
             () => _sut.ResendVerificationCodeAsync(new ResendVerificationCodeRequest { Email = "nonexistent@example.com" }));
         ex.Message.Should().Be("User not found");
-    }
-
-    [Fact]
-    public async Task ResendVerificationCodeAsync_ThrowsException_WhenEmailAlreadyVerified()
-    {
-        var user = CreateTestUser(1, "test@example.com", "Test123!", isActive: true);
-        _userRepoMock.Setup(r => r.GetByEmailAsync(user.Email)).ReturnsAsync(user);
-
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _sut.ResendVerificationCodeAsync(new ResendVerificationCodeRequest { Email = user.Email }));
-        ex.Message.Should().Be("Email is already verified");
     }
 
     #endregion
@@ -511,12 +419,18 @@ public class AuthServiceTests
         var user = CreateTestUser(1, "test@example.com", "OldPassword1!", isActive: true);
         var verificationCode = new VerificationCode
         {
-            Id = 1, UserId = 1, Code = "123456",
+            Id = 1,
+            UserId = 1,
+            Code = "123456",
             Type = VerificationCodeType.PasswordReset,
-            ExpiredAt = DateTime.UtcNow.AddMinutes(5), IsUsed = false
+            ExpiredAt = DateTime.UtcNow.AddMinutes(5),
+            IsUsed = false,
+            FailedAttempts = 0
         };
 
         _userRepoMock.Setup(r => r.GetByEmailAsync(user.Email)).ReturnsAsync(user);
+        _verificationCodeRepoMock.Setup(r => r.GetActiveCodeAsync(1, VerificationCodeType.PasswordReset))
+            .ReturnsAsync(verificationCode);
         _verificationCodeRepoMock.Setup(r => r.GetValidCodeAsync(1, "123456", VerificationCodeType.PasswordReset))
             .ReturnsAsync(verificationCode);
 
@@ -554,7 +468,21 @@ public class AuthServiceTests
     public async Task ResetPasswordAsync_ThrowsException_WhenCodeIsInvalid()
     {
         var user = CreateTestUser(1, "test@example.com", "Test123!", isActive: true);
+        var verificationCode = new VerificationCode
+        {
+            Id = 1,
+            UserId = 1,
+            Code = "123456",
+            Type = VerificationCodeType.PasswordReset,
+            ExpiredAt = DateTime.UtcNow.AddMinutes(5),
+            IsUsed = false,
+            FailedAttempts = 1,
+            LockedUntil = null
+        };
+
         _userRepoMock.Setup(r => r.GetByEmailAsync(user.Email)).ReturnsAsync(user);
+        _verificationCodeRepoMock.Setup(r => r.GetActiveCodeAsync(1, VerificationCodeType.PasswordReset))
+            .ReturnsAsync(verificationCode);
         _verificationCodeRepoMock.Setup(r => r.GetValidCodeAsync(1, "000000", VerificationCodeType.PasswordReset))
             .ReturnsAsync((VerificationCode?)null);
 
@@ -565,7 +493,7 @@ public class AuthServiceTests
                 Code = "000000",
                 NewPassword = "NewPassword1!"
             }));
-        ex.Message.Should().Be("Invalid or expired verification code");
+        ex.Message.Should().Contain("Invalid verification code");
     }
 
     #endregion

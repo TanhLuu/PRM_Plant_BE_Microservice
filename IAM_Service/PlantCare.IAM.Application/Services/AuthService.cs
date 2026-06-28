@@ -51,7 +51,8 @@ public class AuthService : IAuthService
         var createdUser = await _unitOfWork.Users.AddAsync(user);
         await _unitOfWork.SaveChangesAsync();
 
-        await _emailService.SendExpertCredentialsAsync(request.Email, request.FullName, tempPassword);
+        // Send email asynchronously (fire-and-forget)
+        _ = Task.Run(() => _emailService.SendExpertCredentialsAsync(request.Email, request.FullName, tempPassword));
 
         return new CreateExpertResponse
         {
@@ -61,12 +62,31 @@ public class AuthService : IAuthService
         };
     }
 
+    private static string GenerateSecureVerificationCode()
+    {
+        var bytes = new byte[4];
+        using (var rng = RandomNumberGenerator.Create())
+        {
+            rng.GetBytes(bytes);
+        }
+        var number = Math.Abs(BitConverter.ToInt32(bytes, 0)) % 900000;
+        return (number + 100000).ToString();
+    }
+
     private static string GenerateTempPassword()
     {
         const string chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*";
-        var random = new Random();
-        return new string(Enumerable.Repeat(chars, 12)
-            .Select(s => s[random.Next(s.Length)]).ToArray());
+        var password = new char[12];
+        var bytes = new byte[12];
+        using (var rng = RandomNumberGenerator.Create())
+        {
+            rng.GetBytes(bytes);
+        }
+        for (int i = 0; i < 12; i++)
+        {
+            password[i] = chars[bytes[i] % chars.Length];
+        }
+        return new string(password);
     }
 
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
@@ -83,7 +103,7 @@ public class AuthService : IAuthService
             Email = request.Email,
             PasswordHash = string.Empty,
             Role = UserRole.User,
-            IsActive = false,
+            IsActive = true,
             CreatedAt = DateTime.UtcNow
         };
 
@@ -91,21 +111,6 @@ public class AuthService : IAuthService
 
         var createdUser = await _unitOfWork.Users.AddAsync(user);
         await _unitOfWork.SaveChangesAsync();
-
-        var code = GenerateVerificationCode();
-        var verificationCode = new VerificationCode
-        {
-            UserId = createdUser.Id,
-            Code = code,
-            Type = VerificationCodeType.Registration,
-            ExpiredAt = DateTime.UtcNow.AddMinutes(5),
-            CreatedAt = DateTime.UtcNow
-        };
-
-        await _unitOfWork.VerificationCodes.AddAsync(verificationCode);
-        await _unitOfWork.SaveChangesAsync();
-
-        await _emailService.SendVerificationCodeAsync(createdUser.Email, createdUser.FullName, code, VerificationCodeType.Registration);
 
         return new AuthResponse
         {
@@ -201,33 +206,6 @@ public class AuthService : IAuthService
         await _unitOfWork.SaveChangesAsync();
     }
 
-    public async Task VerifyEmailAsync(VerifyEmailRequest request)
-    {
-        var user = await _unitOfWork.Users.GetByEmailAsync(request.Email);
-        if (user == null)
-        {
-            throw new InvalidOperationException("User not found");
-        }
-
-        if (user.IsActive)
-        {
-            throw new InvalidOperationException("Email is already verified");
-        }
-
-        var validCode = await _unitOfWork.VerificationCodes.GetValidCodeAsync(user.Id, request.Code, VerificationCodeType.Registration);
-        if (validCode == null)
-        {
-            throw new InvalidOperationException("Invalid or expired verification code");
-        }
-
-        await _unitOfWork.VerificationCodes.MarkAsUsedAsync(validCode);
-
-        user.IsActive = true;
-        user.UpdatedAt = DateTime.UtcNow;
-        await _unitOfWork.Users.UpdateAsync(user);
-        await _unitOfWork.SaveChangesAsync();
-    }
-
     public async Task ResendVerificationCodeAsync(ResendVerificationCodeRequest request)
     {
         var user = await _unitOfWork.Users.GetByEmailAsync(request.Email);
@@ -235,28 +213,6 @@ public class AuthService : IAuthService
         {
             throw new InvalidOperationException("User not found");
         }
-
-        if (user.IsActive)
-        {
-            throw new InvalidOperationException("Email is already verified");
-        }
-
-        await _unitOfWork.VerificationCodes.InvalidatePreviousCodesAsync(user.Id, VerificationCodeType.Registration);
-
-        var code = GenerateVerificationCode();
-        var verificationCode = new VerificationCode
-        {
-            UserId = user.Id,
-            Code = code,
-            Type = VerificationCodeType.Registration,
-            ExpiredAt = DateTime.UtcNow.AddMinutes(5),
-            CreatedAt = DateTime.UtcNow
-        };
-
-        await _unitOfWork.VerificationCodes.AddAsync(verificationCode);
-        await _unitOfWork.SaveChangesAsync();
-
-        await _emailService.SendVerificationCodeAsync(user.Email, user.FullName, code, VerificationCodeType.Registration);
     }
 
     public async Task ForgotPasswordAsync(ForgotPasswordRequest request)
@@ -264,15 +220,12 @@ public class AuthService : IAuthService
         var user = await _unitOfWork.Users.GetByEmailAsync(request.Email);
         if (user == null)
         {
-            Console.WriteLine($"[FORGOT PASSWORD] User not found for email: {request.Email}");
             return;
         }
 
-        Console.WriteLine($"[FORGOT PASSWORD] Found user: {user.FullName} ({user.Email}), sending code...");
-
         await _unitOfWork.VerificationCodes.InvalidatePreviousCodesAsync(user.Id, VerificationCodeType.PasswordReset);
 
-        var code = GenerateVerificationCode();
+        var code = GenerateSecureVerificationCode();
         var verificationCode = new VerificationCode
         {
             UserId = user.Id,
@@ -285,11 +238,8 @@ public class AuthService : IAuthService
         await _unitOfWork.VerificationCodes.AddAsync(verificationCode);
         await _unitOfWork.SaveChangesAsync();
 
-        Console.WriteLine($"[FORGOT PASSWORD] Verification code saved. Sending email to: {user.Email}");
-
-        await _emailService.SendVerificationCodeAsync(user.Email, user.FullName, code, VerificationCodeType.PasswordReset);
-
-        Console.WriteLine($"[FORGOT PASSWORD] Email sent successfully to: {user.Email}");
+        // Send email asynchronously (fire-and-forget)
+        _ = Task.Run(() => _emailService.SendVerificationCodeAsync(user.Email, user.FullName, code, VerificationCodeType.PasswordReset));
     }
 
     public async Task ResetPasswordAsync(ResetPasswordRequest request)
@@ -300,13 +250,27 @@ public class AuthService : IAuthService
             throw new InvalidOperationException("User not found");
         }
 
+        var activeCode = await _unitOfWork.VerificationCodes.GetActiveCodeAsync(user.Id, VerificationCodeType.PasswordReset);
+        if (activeCode == null)
+        {
+            throw new InvalidOperationException("No active verification code found. Please request a new one.");
+        }
+
+        if (activeCode.IsLocked)
+        {
+            throw new InvalidOperationException($"Too many failed attempts. Please try again after {activeCode.LockedUntil:HH:mm:ss}");
+        }
+
         var validCode = await _unitOfWork.VerificationCodes.GetValidCodeAsync(user.Id, request.Code, VerificationCodeType.PasswordReset);
         if (validCode == null)
         {
-            throw new InvalidOperationException("Invalid or expired verification code");
+            var currentCode = await _unitOfWork.VerificationCodes.GetActiveCodeAsync(user.Id, VerificationCodeType.PasswordReset);
+            var remainingAttempts = 5 - (currentCode?.FailedAttempts ?? 0);
+            throw new InvalidOperationException($"Invalid verification code. {remainingAttempts} attempts remaining.");
         }
 
         await _unitOfWork.VerificationCodes.MarkAsUsedAsync(validCode);
+        await _unitOfWork.VerificationCodes.ResetFailedAttemptsAsync(validCode);
 
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
         user.UpdatedAt = DateTime.UtcNow;
@@ -314,12 +278,6 @@ public class AuthService : IAuthService
 
         await _unitOfWork.RefreshTokens.RevokeAllUserTokensAsync(user.Id);
         await _unitOfWork.SaveChangesAsync();
-    }
-
-    private static string GenerateVerificationCode()
-    {
-        var random = new Random();
-        return random.Next(100000, 999999).ToString();
     }
 
     private string GenerateAccessToken(User user)
