@@ -22,6 +22,7 @@ public class ExpertRatingDto
     public string? UserName { get; set; }
     public string? UserAvatarUrl { get; set; }
     public long ExpertId { get; set; }
+    public string? ExpertName { get; set; }
     public int RatingScore { get; set; }
     public string? Comment { get; set; }
     public DateTime CreatedAt { get; set; }

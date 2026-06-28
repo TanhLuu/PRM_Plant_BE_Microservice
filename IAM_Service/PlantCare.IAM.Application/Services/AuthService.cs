@@ -16,13 +16,57 @@ public class AuthService : IAuthService
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly IConfiguration _configuration;
+    private readonly IEmailService _emailService;
 
     public AuthService(
         IUnitOfWork unitOfWork,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        IEmailService emailService)
     {
         _unitOfWork = unitOfWork;
         _configuration = configuration;
+        _emailService = emailService;
+    }
+
+    public async Task<CreateExpertResponse> CreateExpertAsync(CreateExpertRequest request)
+    {
+        var existingUser = await _unitOfWork.Users.GetByEmailAsync(request.Email);
+        if (existingUser != null)
+        {
+            throw new InvalidOperationException("Email already exists");
+        }
+
+        var tempPassword = GenerateTempPassword();
+
+        var user = new User
+        {
+            FullName = request.FullName,
+            Email = request.Email,
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(tempPassword),
+            Role = UserRole.Expert,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        var createdUser = await _unitOfWork.Users.AddAsync(user);
+        await _unitOfWork.SaveChangesAsync();
+
+        await _emailService.SendExpertCredentialsAsync(request.Email, request.FullName, tempPassword);
+
+        return new CreateExpertResponse
+        {
+            UserId = createdUser.Id,
+            Email = createdUser.Email,
+            Message = "Expert account created successfully. Password has been sent to their email."
+        };
+    }
+
+    private static string GenerateTempPassword()
+    {
+        const string chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*";
+        var random = new Random();
+        return new string(Enumerable.Repeat(chars, 12)
+            .Select(s => s[random.Next(s.Length)]).ToArray());
     }
 
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request)

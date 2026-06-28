@@ -284,6 +284,9 @@ public class ExpertRatingRepository : IExpertRatingRepository
     public async Task<IEnumerable<ExpertRating>> GetByExpertIdAsync(long expertId) => 
         await _dbSet.Where(r => r.ExpertId == expertId).OrderByDescending(r => r.CreatedAt).ToListAsync();
 
+    public async Task<IEnumerable<ExpertRating>> GetAllAsync() => 
+        await _dbSet.OrderByDescending(r => r.CreatedAt).ToListAsync();
+
     public async Task<ExpertRating> AddAsync(ExpertRating rating)
     {
         await _dbSet.AddAsync(rating);

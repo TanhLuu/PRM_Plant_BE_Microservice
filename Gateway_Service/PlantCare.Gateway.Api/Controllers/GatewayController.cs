@@ -23,7 +23,7 @@ public class GatewayController : ControllerBase
     public IActionResult Routes() => Ok(new
     {
         auth = new[] { "POST /api/auth/login", "POST /api/auth/register", "POST /api/auth/refresh", "POST /api/auth/logout" },
-        users = new[] { "GET /api/users/me", "PUT /api/users/profile", "POST /api/users/change-password" },
+        users = new[] { "GET /api/users/me", "PUT /api/users/profile", "POST /api/users/change-password", "GET /api/users/all (Admin)" },
         plants = new[] { "GET/POST /api/plants", "GET/PUT/DELETE /api/plants/{id}" },
         species = new[] { "GET /api/species", "GET /api/species/{id}" },
         care = new[] { "GET/POST /api/care/{plantId}/log", "GET /api/care/{plantId}/logs", "GET/POST /api/care/{plantId}/growth", "GET /api/care/{plantId}/symptoms", "GET /api/care/symptoms (user view)" },

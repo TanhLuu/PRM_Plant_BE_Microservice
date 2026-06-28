@@ -113,14 +113,28 @@ public class ExpertController : ControllerBase
         _consultationService = consultationService;
     }
 
+    // Admin: xem tất cả đơn tư vấn
     [HttpGet("requests")]
-    public async Task<ActionResult<ApiResponse<IEnumerable<ConsultationDto>>>> GetRequests()
+    [Authorize(Roles = "Admin")]
+    public async Task<ActionResult<ApiResponse<IEnumerable<ConsultationDto>>>> GetAllRequests()
     {
         var consultations = await _consultationService.GetAllConsultationsAsync();
         return Ok(ApiResponse<IEnumerable<ConsultationDto>>.SuccessResult(consultations));
     }
 
+    // Expert: chỉ xem đơn của mình và đơn Pending
+    [HttpGet("my-requests")]
+    [Authorize(Roles = "Expert")]
+    public async Task<ActionResult<ApiResponse<IEnumerable<ConsultationDto>>>> GetMyRequests()
+    {
+        var expertId = GetCurrentUserId();
+        if (expertId == null) return Unauthorized();
+        var consultations = await _consultationService.GetExpertRequestsAsync(expertId.Value);
+        return Ok(ApiResponse<IEnumerable<ConsultationDto>>.SuccessResult(consultations));
+    }
+
     [HttpPut("{id}/accept")]
+    [Authorize(Roles = "Expert")]
     public async Task<ActionResult<ApiResponse<ConsultationDto>>> AcceptRequest(long id)
     {
         var expertId = GetCurrentUserId();
@@ -137,6 +151,7 @@ public class ExpertController : ControllerBase
     }
 
     [HttpPut("{id}/complete")]
+    [Authorize(Roles = "Expert")]
     public async Task<ActionResult<ApiResponse<ConsultationDto>>> CompleteRequest(long id, [FromBody] ExpertConsultationResponse response)
     {
         var expertId = GetCurrentUserId();

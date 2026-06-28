@@ -84,6 +84,20 @@ public class ConsultationService : IConsultationService
         return dtos;
     }
 
+    public async Task<IEnumerable<ConsultationDto>> GetExpertRequestsAsync(long expertId)
+    {
+        // Expert chỉ thấy đơn được gán cho mình
+        var allConsultations = await _unitOfWork.Consultations.GetAllAsync();
+        var filtered = allConsultations.Where(c => c.ExpertId == expertId);
+        
+        var dtos = new List<ConsultationDto>();
+        foreach (var c in filtered)
+        {
+            dtos.Add(await MapToDtoAsync(c));
+        }
+        return dtos;
+    }
+
     public async Task<ConsultationDto> AcceptRequestAsync(long expertId, long requestId)
     {
         var consultation = await _unitOfWork.Consultations.GetByIdAsync(requestId);

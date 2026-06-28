@@ -87,6 +87,7 @@ public interface IExpertRatingRepository
 {
     Task<ExpertRating?> GetByConsultationRequestIdAsync(long consultationRequestId);
     Task<IEnumerable<ExpertRating>> GetByExpertIdAsync(long expertId);
+    Task<IEnumerable<ExpertRating>> GetAllAsync();
     Task<ExpertRating> AddAsync(ExpertRating rating);
 }
 

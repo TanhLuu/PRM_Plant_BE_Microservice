@@ -15,6 +15,7 @@ public interface IUnitOfWork : IDisposable
 public interface IAuthService
 {
     Task<AuthResponse> RegisterAsync(RegisterRequest request);
+    Task<CreateExpertResponse> CreateExpertAsync(CreateExpertRequest request);
     Task<AuthResponse> LoginAsync(LoginRequest request);
     Task<AuthResponse> RefreshTokenAsync(string refreshToken);
     Task ChangePasswordAsync(long userId, ChangePasswordRequest request);
@@ -31,4 +32,5 @@ public interface IUserService
     Task DeleteUserAsync(long id);
     Task<int> GetTotalUsersAsync();
     Task<UserDto> PromoteToExpertAsync(long userId);
+    Task<UserDto> ActivateUserAsync(long userId);
 }
