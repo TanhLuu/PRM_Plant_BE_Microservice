@@ -16,6 +16,10 @@ public class VerificationCode : BaseEntity
     public DateTime ExpiredAt { get; set; }
     public bool IsUsed { get; set; } = false;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public int FailedAttempts { get; set; } = 0;
+    public DateTime? LockedUntil { get; set; }
 
     public virtual User? User { get; set; }
+
+    public bool IsLocked => LockedUntil.HasValue && LockedUntil.Value > DateTime.UtcNow;
 }

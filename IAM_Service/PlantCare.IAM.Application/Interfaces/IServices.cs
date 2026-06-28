@@ -21,7 +21,6 @@ public interface IAuthService
     Task<AuthResponse> RefreshTokenAsync(string refreshToken);
     Task ChangePasswordAsync(long userId, ChangePasswordRequest request);
     Task LogoutAsync(string refreshToken);
-    Task VerifyEmailAsync(VerifyEmailRequest request);
     Task ResendVerificationCodeAsync(ResendVerificationCodeRequest request);
     Task ForgotPasswordAsync(ForgotPasswordRequest request);
     Task ResetPasswordAsync(ResetPasswordRequest request);

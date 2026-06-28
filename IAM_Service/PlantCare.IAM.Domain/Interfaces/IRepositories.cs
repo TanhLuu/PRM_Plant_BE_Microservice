@@ -24,6 +24,9 @@ public interface IVerificationCodeRepository
 {
     Task<VerificationCode> AddAsync(VerificationCode verificationCode);
     Task<VerificationCode?> GetValidCodeAsync(long userId, string code, VerificationCodeType type);
+    Task<VerificationCode?> GetActiveCodeAsync(long userId, VerificationCodeType type);
     Task MarkAsUsedAsync(VerificationCode verificationCode);
     Task InvalidatePreviousCodesAsync(long userId, VerificationCodeType type);
+    Task IncrementFailedAttemptsAsync(VerificationCode verificationCode);
+    Task ResetFailedAttemptsAsync(VerificationCode verificationCode);
 }

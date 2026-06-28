@@ -59,24 +59,23 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("logout")]
-    public async Task<ActionResult> Logout([FromBody] LogoutRequest request)
+    public async Task<ActionResult> Logout([FromBody] LogoutRequest? request = null)
     {
-        await _authService.LogoutAsync(request.RefreshToken);
+        var refreshToken = request?.RefreshToken;
+        
+        if (!string.IsNullOrEmpty(refreshToken))
+        {
+            try
+            {
+                await _authService.LogoutAsync(refreshToken);
+            }
+            catch
+            {
+                // Token may not exist in DB (e.g., already expired) - that's ok
+            }
+        }
+        
         return Ok(ApiResponse<object>.SuccessResult(null!, "Logged out successfully"));
-    }
-
-    [HttpPost("verify-email")]
-    public async Task<ActionResult> VerifyEmail([FromBody] VerifyEmailRequest request)
-    {
-        try
-        {
-            await _authService.VerifyEmailAsync(request);
-            return Ok(ApiResponse<object>.SuccessResult(null!, "Email verified successfully"));
-        }
-        catch (InvalidOperationException ex)
-        {
-            return BadRequest(ApiResponse<object>.ErrorResult(ex.Message));
-        }
     }
 
     [HttpPost("resend-verification-code")]

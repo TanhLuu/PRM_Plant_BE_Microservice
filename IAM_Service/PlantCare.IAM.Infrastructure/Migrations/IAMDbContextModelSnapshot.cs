@@ -114,7 +114,7 @@ namespace PlantCare.IAM.Infrastructure.Migrations
                             FullName = "Admin User",
                             IsActive = true,
                             IsDeleted = false,
-                            PasswordHash = "$2a$11$YtI/zzu9sbzivTgGf1/br.HowJjU8ARb6CkhPCe7bJWzEaC9WSwHu",
+                            PasswordHash = "$2a$11$R8UEaYHhw8B7VWgP77vAN.jY6ZfZBeKprnPfazdU9WaFpBMBWgBoq",
                             Role = "Admin"
                         },
                         new
@@ -125,7 +125,7 @@ namespace PlantCare.IAM.Infrastructure.Migrations
                             FullName = "Expert User",
                             IsActive = true,
                             IsDeleted = false,
-                            PasswordHash = "$2a$11$44IL3U5.La1SCte3ydFxMOXhxepVGvVYf1k552IAt7xw3cEcQvye.",
+                            PasswordHash = "$2a$11$mviH.1L5PHOhaj2TADNx6urFu.vk7Y9iVMd/TtpIwGrH04cdWVE3u",
                             Role = "Expert"
                         },
                         new
@@ -136,7 +136,7 @@ namespace PlantCare.IAM.Infrastructure.Migrations
                             FullName = "Regular User",
                             IsActive = true,
                             IsDeleted = false,
-                            PasswordHash = "$2a$11$A4PHtR5O5tyXDY6.y8myz.Nw2UwGxckkIiEIPQKDiRdLQKibmVYdK",
+                            PasswordHash = "$2a$11$BNZ3qEZQJePuZ1YTNMJs4OiHuKnTQLKwv3Pb6dNPfYXi5Xm.min.e",
                             Role = "User"
                         });
                 });
@@ -160,8 +160,14 @@ namespace PlantCare.IAM.Infrastructure.Migrations
                     b.Property<DateTime>("ExpiredAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("FailedAttempts")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("IsUsed")
                         .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Type")
                         .IsRequired()
