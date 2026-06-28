@@ -136,7 +136,8 @@ using (var scope = app.Services.CreateScope())
         await masterConn.CloseAsync();
 
         try { await db.Database.ExecuteSqlRawAsync(@"CREATE SCHEMA IF NOT EXISTS iam;"); } catch { }
-        try { await db.Database.ExecuteSqlRawAsync(db.Database.GenerateCreateScript()); } catch { }
+        try { await db.Database.MigrateAsync(); }
+        catch (Exception ex) { Console.WriteLine($"[DB MIGRATION ERROR] {ex.Message}"); }
     }
 }
 

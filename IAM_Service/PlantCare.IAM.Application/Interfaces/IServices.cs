@@ -9,6 +9,7 @@ public interface IUnitOfWork : IDisposable
 {
     IUserRepository Users { get; }
     IRefreshTokenRepository RefreshTokens { get; }
+    IVerificationCodeRepository VerificationCodes { get; }
     Task<int> SaveChangesAsync();
 }
 
@@ -20,6 +21,10 @@ public interface IAuthService
     Task<AuthResponse> RefreshTokenAsync(string refreshToken);
     Task ChangePasswordAsync(long userId, ChangePasswordRequest request);
     Task LogoutAsync(string refreshToken);
+    Task VerifyEmailAsync(VerifyEmailRequest request);
+    Task ResendVerificationCodeAsync(ResendVerificationCodeRequest request);
+    Task ForgotPasswordAsync(ForgotPasswordRequest request);
+    Task ResetPasswordAsync(ResetPasswordRequest request);
 }
 
 public interface IUserService
