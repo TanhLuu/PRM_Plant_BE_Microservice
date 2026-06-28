@@ -83,7 +83,7 @@ public class AuthService : IAuthService
             Email = request.Email,
             PasswordHash = string.Empty,
             Role = UserRole.User,
-            IsActive = true,
+            IsActive = false,
             CreatedAt = DateTime.UtcNow
         };
 
@@ -92,14 +92,26 @@ public class AuthService : IAuthService
         var createdUser = await _unitOfWork.Users.AddAsync(user);
         await _unitOfWork.SaveChangesAsync();
 
-        var accessToken = GenerateAccessToken(createdUser);
-        var refreshToken = await GenerateRefreshTokenAsync(createdUser.Id);
+        var code = GenerateVerificationCode();
+        var verificationCode = new VerificationCode
+        {
+            UserId = createdUser.Id,
+            Code = code,
+            Type = VerificationCodeType.Registration,
+            ExpiredAt = DateTime.UtcNow.AddMinutes(5),
+            CreatedAt = DateTime.UtcNow
+        };
+
+        await _unitOfWork.VerificationCodes.AddAsync(verificationCode);
+        await _unitOfWork.SaveChangesAsync();
+
+        await _emailService.SendVerificationCodeAsync(createdUser.Email, createdUser.FullName, code, VerificationCodeType.Registration);
 
         return new AuthResponse
         {
-            AccessToken = accessToken,
-            RefreshToken = refreshToken,
-            ExpiresAt = DateTime.UtcNow.AddHours(1),
+            AccessToken = string.Empty,
+            RefreshToken = string.Empty,
+            ExpiresAt = DateTime.MinValue,
             User = MapToUserDto(createdUser)
         };
     }
@@ -187,6 +199,127 @@ public class AuthService : IAuthService
     {
         await _unitOfWork.RefreshTokens.RevokeTokenAsync(refreshToken);
         await _unitOfWork.SaveChangesAsync();
+    }
+
+    public async Task VerifyEmailAsync(VerifyEmailRequest request)
+    {
+        var user = await _unitOfWork.Users.GetByEmailAsync(request.Email);
+        if (user == null)
+        {
+            throw new InvalidOperationException("User not found");
+        }
+
+        if (user.IsActive)
+        {
+            throw new InvalidOperationException("Email is already verified");
+        }
+
+        var validCode = await _unitOfWork.VerificationCodes.GetValidCodeAsync(user.Id, request.Code, VerificationCodeType.Registration);
+        if (validCode == null)
+        {
+            throw new InvalidOperationException("Invalid or expired verification code");
+        }
+
+        await _unitOfWork.VerificationCodes.MarkAsUsedAsync(validCode);
+
+        user.IsActive = true;
+        user.UpdatedAt = DateTime.UtcNow;
+        await _unitOfWork.Users.UpdateAsync(user);
+        await _unitOfWork.SaveChangesAsync();
+    }
+
+    public async Task ResendVerificationCodeAsync(ResendVerificationCodeRequest request)
+    {
+        var user = await _unitOfWork.Users.GetByEmailAsync(request.Email);
+        if (user == null)
+        {
+            throw new InvalidOperationException("User not found");
+        }
+
+        if (user.IsActive)
+        {
+            throw new InvalidOperationException("Email is already verified");
+        }
+
+        await _unitOfWork.VerificationCodes.InvalidatePreviousCodesAsync(user.Id, VerificationCodeType.Registration);
+
+        var code = GenerateVerificationCode();
+        var verificationCode = new VerificationCode
+        {
+            UserId = user.Id,
+            Code = code,
+            Type = VerificationCodeType.Registration,
+            ExpiredAt = DateTime.UtcNow.AddMinutes(5),
+            CreatedAt = DateTime.UtcNow
+        };
+
+        await _unitOfWork.VerificationCodes.AddAsync(verificationCode);
+        await _unitOfWork.SaveChangesAsync();
+
+        await _emailService.SendVerificationCodeAsync(user.Email, user.FullName, code, VerificationCodeType.Registration);
+    }
+
+    public async Task ForgotPasswordAsync(ForgotPasswordRequest request)
+    {
+        var user = await _unitOfWork.Users.GetByEmailAsync(request.Email);
+        if (user == null)
+        {
+            Console.WriteLine($"[FORGOT PASSWORD] User not found for email: {request.Email}");
+            return;
+        }
+
+        Console.WriteLine($"[FORGOT PASSWORD] Found user: {user.FullName} ({user.Email}), sending code...");
+
+        await _unitOfWork.VerificationCodes.InvalidatePreviousCodesAsync(user.Id, VerificationCodeType.PasswordReset);
+
+        var code = GenerateVerificationCode();
+        var verificationCode = new VerificationCode
+        {
+            UserId = user.Id,
+            Code = code,
+            Type = VerificationCodeType.PasswordReset,
+            ExpiredAt = DateTime.UtcNow.AddMinutes(5),
+            CreatedAt = DateTime.UtcNow
+        };
+
+        await _unitOfWork.VerificationCodes.AddAsync(verificationCode);
+        await _unitOfWork.SaveChangesAsync();
+
+        Console.WriteLine($"[FORGOT PASSWORD] Verification code saved. Sending email to: {user.Email}");
+
+        await _emailService.SendVerificationCodeAsync(user.Email, user.FullName, code, VerificationCodeType.PasswordReset);
+
+        Console.WriteLine($"[FORGOT PASSWORD] Email sent successfully to: {user.Email}");
+    }
+
+    public async Task ResetPasswordAsync(ResetPasswordRequest request)
+    {
+        var user = await _unitOfWork.Users.GetByEmailAsync(request.Email);
+        if (user == null)
+        {
+            throw new InvalidOperationException("User not found");
+        }
+
+        var validCode = await _unitOfWork.VerificationCodes.GetValidCodeAsync(user.Id, request.Code, VerificationCodeType.PasswordReset);
+        if (validCode == null)
+        {
+            throw new InvalidOperationException("Invalid or expired verification code");
+        }
+
+        await _unitOfWork.VerificationCodes.MarkAsUsedAsync(validCode);
+
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
+        user.UpdatedAt = DateTime.UtcNow;
+        await _unitOfWork.Users.UpdateAsync(user);
+
+        await _unitOfWork.RefreshTokens.RevokeAllUserTokensAsync(user.Id);
+        await _unitOfWork.SaveChangesAsync();
+    }
+
+    private static string GenerateVerificationCode()
+    {
+        var random = new Random();
+        return random.Next(100000, 999999).ToString();
     }
 
     private string GenerateAccessToken(User user)

@@ -49,6 +49,54 @@ public class UserRepository : IUserRepository
     }
 }
 
+public class VerificationCodeRepository : IVerificationCodeRepository
+{
+    private readonly IAMDbContext _context;
+    private readonly DbSet<VerificationCode> _dbSet;
+
+    public VerificationCodeRepository(IAMDbContext context)
+    {
+        _context = context;
+        _dbSet = context.Set<VerificationCode>();
+    }
+
+    public async Task<VerificationCode> AddAsync(VerificationCode verificationCode)
+    {
+        await _dbSet.AddAsync(verificationCode);
+        return verificationCode;
+    }
+
+    public async Task<VerificationCode?> GetValidCodeAsync(long userId, string code, VerificationCodeType type)
+    {
+        return await _dbSet.FirstOrDefaultAsync(v =>
+            v.UserId == userId &&
+            v.Code == code &&
+            v.Type == type &&
+            !v.IsUsed &&
+            v.ExpiredAt > DateTime.UtcNow);
+    }
+
+    public async Task MarkAsUsedAsync(VerificationCode verificationCode)
+    {
+        verificationCode.IsUsed = true;
+        await _context.SaveChangesAsync();
+    }
+
+    public async Task InvalidatePreviousCodesAsync(long userId, VerificationCodeType type)
+    {
+        var codes = await _dbSet.Where(v =>
+            v.UserId == userId &&
+            v.Type == type &&
+            !v.IsUsed).ToListAsync();
+
+        foreach (var code in codes)
+        {
+            code.IsUsed = true;
+        }
+        await _context.SaveChangesAsync();
+    }
+}
+
 public class RefreshTokenRepository : IRefreshTokenRepository
 {
     private readonly IAMDbContext _context;

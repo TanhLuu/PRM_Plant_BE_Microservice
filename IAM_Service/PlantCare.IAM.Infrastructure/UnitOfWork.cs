@@ -11,6 +11,7 @@ public class UnitOfWork : IUnitOfWork
     private readonly IAMDbContext _context;
     private IUserRepository? _users;
     private IRefreshTokenRepository? _refreshTokens;
+    private IVerificationCodeRepository? _verificationCodes;
 
     public UnitOfWork(IAMDbContext context)
     {
@@ -19,6 +20,7 @@ public class UnitOfWork : IUnitOfWork
 
     public IUserRepository Users => _users ??= new UserRepository(_context);
     public IRefreshTokenRepository RefreshTokens => _refreshTokens ??= new RefreshTokenRepository(_context);
+    public IVerificationCodeRepository VerificationCodes => _verificationCodes ??= new VerificationCodeRepository(_context);
 
     public async Task<int> SaveChangesAsync()
     {

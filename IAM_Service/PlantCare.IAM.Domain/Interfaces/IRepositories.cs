@@ -19,3 +19,11 @@ public interface IRefreshTokenRepository
     Task RevokeTokenAsync(string token);
     Task RevokeAllUserTokensAsync(long userId);
 }
+
+public interface IVerificationCodeRepository
+{
+    Task<VerificationCode> AddAsync(VerificationCode verificationCode);
+    Task<VerificationCode?> GetValidCodeAsync(long userId, string code, VerificationCodeType type);
+    Task MarkAsUsedAsync(VerificationCode verificationCode);
+    Task InvalidatePreviousCodesAsync(long userId, VerificationCodeType type);
+}
