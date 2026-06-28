@@ -60,6 +60,7 @@ public interface IConsultationService
     Task<IEnumerable<ConsultationDto>> GetUserRequestsAsync(long userId);
     Task<ConsultationDto?> GetByIdAsync(long id);
     Task<IEnumerable<ConsultationDto>> GetAllConsultationsAsync();
+    Task<IEnumerable<ConsultationDto>> GetExpertRequestsAsync(long expertId);
     Task<ConsultationDto> AcceptRequestAsync(long expertId, long requestId);
     Task<ConsultationDto> CompleteRequestAsync(long expertId, long requestId, ExpertConsultationResponse response);
     Task<int> GetPendingCountAsync();
@@ -90,6 +91,7 @@ public interface IExpertService
     Task<IEnumerable<ExpertProfileDto>> GetAllExpertProfilesAsync();
     Task<ExpertRatingDto> RateExpertAsync(long userId, long consultationId, RateExpertRequest request);
     Task<IEnumerable<ExpertRatingDto>> GetExpertRatingsAsync(long expertId);
+    Task<IEnumerable<ExpertRatingDto>> GetAllRatingsAsync();
 }
 
 public interface IChatService

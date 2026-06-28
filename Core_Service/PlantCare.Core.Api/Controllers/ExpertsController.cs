@@ -30,6 +30,7 @@ public class ExpertsController : ControllerBase
     }
 
     [HttpGet("{id}/profile")]
+    [Authorize(Roles = "Admin,Expert,User")]
     public async Task<ActionResult<ApiResponse<ExpertProfileDto>>> GetProfile(long id)
     {
         var profile = await _expertService.GetProfileByUserIdAsync(id);
@@ -41,9 +42,18 @@ public class ExpertsController : ControllerBase
     }
 
     [HttpGet("{id}/ratings")]
+    [Authorize(Roles = "Admin,Expert,User")]
     public async Task<ActionResult<ApiResponse<IEnumerable<ExpertRatingDto>>>> GetRatings(long id)
     {
         var ratings = await _expertService.GetExpertRatingsAsync(id);
+        return Ok(ApiResponse<IEnumerable<ExpertRatingDto>>.SuccessResult(ratings));
+    }
+
+    [HttpGet("all-ratings")]
+    [Authorize(Roles = "Admin")]
+    public async Task<ActionResult<ApiResponse<IEnumerable<ExpertRatingDto>>>> GetAllRatings()
+    {
+        var ratings = await _expertService.GetAllRatingsAsync();
         return Ok(ApiResponse<IEnumerable<ExpertRatingDto>>.SuccessResult(ratings));
     }
 

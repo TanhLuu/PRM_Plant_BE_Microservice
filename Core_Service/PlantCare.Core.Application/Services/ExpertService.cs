@@ -105,7 +105,9 @@ public class ExpertService : IExpertService
 
     public async Task<IEnumerable<ExpertProfileDto>> GetAllExpertProfilesAsync()
     {
-        var expertUsers = await _iamGrpcClient.GetUsersByRoleAsync("Expert");
+        var expertUsers = (await _iamGrpcClient.GetUsersByRoleAsync("Expert"))
+            .Where(u => u.IsActive)
+            .ToList();
         var dbProfiles = (await _unitOfWork.ExpertProfiles.GetAllAsync()).ToDictionary(p => p.UserId);
 
         var result = new List<ExpertProfileDto>();
@@ -234,6 +236,33 @@ public class ExpertService : IExpertService
                 UserName = ratingUser?.FullName ?? "Unknown User",
                 UserAvatarUrl = ratingUser?.AvatarUrl,
                 ExpertId = r.ExpertId,
+                RatingScore = r.RatingScore,
+                Comment = r.Comment,
+                CreatedAt = r.CreatedAt
+            });
+        }
+
+        return result;
+    }
+
+    public async Task<IEnumerable<ExpertRatingDto>> GetAllRatingsAsync()
+    {
+        var ratings = await _unitOfWork.ExpertRatings.GetAllAsync();
+        var result = new List<ExpertRatingDto>();
+
+        foreach (var r in ratings)
+        {
+            var ratingUser = await _iamGrpcClient.GetUserByIdAsync(r.UserId);
+            var expertUser = await _iamGrpcClient.GetUserByIdAsync(r.ExpertId);
+            result.Add(new ExpertRatingDto
+            {
+                Id = r.Id,
+                ConsultationRequestId = r.ConsultationRequestId,
+                UserId = r.UserId,
+                UserName = ratingUser?.FullName ?? "Unknown User",
+                UserAvatarUrl = ratingUser?.AvatarUrl,
+                ExpertId = r.ExpertId,
+                ExpertName = expertUser?.FullName ?? "Unknown Expert",
                 RatingScore = r.RatingScore,
                 Comment = r.Comment,
                 CreatedAt = r.CreatedAt

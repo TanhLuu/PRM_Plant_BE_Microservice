@@ -36,6 +36,66 @@ public class UsersController : ControllerBase
         return Ok(ApiResponse<UserDto>.SuccessResult(user));
     }
 
+    [HttpGet("all")]
+    [Authorize(Roles = "Admin")]
+    public async Task<ActionResult<ApiResponse<IEnumerable<UserDto>>>> GetAllUsers()
+    {
+        var users = await _userService.GetAllAsync();
+        return Ok(ApiResponse<IEnumerable<UserDto>>.SuccessResult(users));
+    }
+
+    [HttpPost("create-expert")]
+    [Authorize(Roles = "Admin")]
+    public async Task<ActionResult<ApiResponse<CreateExpertResponse>>> CreateExpert([FromBody] CreateExpertRequest request)
+    {
+        try
+        {
+            var result = await _authService.CreateExpertAsync(request);
+            return Ok(ApiResponse<CreateExpertResponse>.SuccessResult(result, "Expert account created successfully"));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ApiResponse<CreateExpertResponse>.ErrorResult(ex.Message));
+        }
+    }
+
+    [HttpPut("{id}/deactivate")]
+    [Authorize(Roles = "Admin")]
+    public async Task<ActionResult<ApiResponse<UserDto>>> DeactivateUser(long id)
+    {
+        var currentUserId = GetCurrentUserId();
+        if (currentUserId == id)
+        {
+            return BadRequest(ApiResponse<UserDto>.ErrorResult("Không thể tự vô hiệu hóa tài khoản của mình"));
+        }
+
+        try
+        {
+            await _userService.DeleteUserAsync(id);
+            var user = await _userService.GetByIdAsync(id);
+            return Ok(ApiResponse<UserDto>.SuccessResult(user!, "Tài khoản đã bị vô hiệu hóa"));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ApiResponse<UserDto>.ErrorResult(ex.Message));
+        }
+    }
+
+    [HttpPut("{id}/activate")]
+    [Authorize(Roles = "Admin")]
+    public async Task<ActionResult<ApiResponse<UserDto>>> ActivateUser(long id)
+    {
+        try
+        {
+            var user = await _userService.ActivateUserAsync(id);
+            return Ok(ApiResponse<UserDto>.SuccessResult(user, "Tài khoản đã được kích hoạt"));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ApiResponse<UserDto>.ErrorResult(ex.Message));
+        }
+    }
+
     [HttpPut("profile")]
     public async Task<ActionResult<ApiResponse<UserDto>>> UpdateProfile([FromBody] UpdateProfileRequest request)
     {

@@ -28,7 +28,7 @@ public class UserRepository : IUserRepository
 
     public async Task<IEnumerable<User>> GetAllAsync()
     {
-        return await _dbSet.Where(u => u.IsActive).ToListAsync();
+        return await _dbSet.ToListAsync();
     }
 
     public async Task<User> AddAsync(User user)
@@ -45,7 +45,7 @@ public class UserRepository : IUserRepository
 
     public async Task<int> GetTotalCountAsync()
     {
-        return await _dbSet.CountAsync(u => u.IsActive);
+        return await _dbSet.CountAsync();
     }
 }
 

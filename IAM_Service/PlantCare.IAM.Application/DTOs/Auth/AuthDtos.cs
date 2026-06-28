@@ -3,6 +3,25 @@ using PlantCare.IAM.Application.DTOs.User;
 
 namespace PlantCare.IAM.Application.DTOs.Auth;
 
+public class CreateExpertRequest
+{
+    [Required]
+    [StringLength(100)]
+    public string FullName { get; set; } = string.Empty;
+
+    [Required]
+    [EmailAddress]
+    [StringLength(150)]
+    public string Email { get; set; } = string.Empty;
+}
+
+public class CreateExpertResponse
+{
+    public long UserId { get; set; }
+    public string Email { get; set; } = string.Empty;
+    public string Message { get; set; } = string.Empty;
+}
+
 public class LoginRequest
 {
     [Required]
