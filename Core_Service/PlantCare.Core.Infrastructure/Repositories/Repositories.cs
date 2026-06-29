@@ -148,13 +148,13 @@ public class PlantSymptomRepository : IPlantSymptomRepository
     public async Task<IEnumerable<PlantSymptom>> GetByPlantIdAsync(long plantId) =>
         await _dbSet.Include(ps => ps.Symptom).Where(ps => ps.PlantId == plantId).OrderByDescending(ps => ps.RecordedAt).ToListAsync();
 
-    public async Task<PlantSymptom?> GetByIdAsync(int id) => await _dbSet.FindAsync(id);
+    public async Task<PlantSymptom?> GetByIdAsync(long id) => await _dbSet.FindAsync(id);
 
     public async Task<PlantSymptom> AddAsync(PlantSymptom ps) { await _dbSet.AddAsync(ps); return ps; }
 
     public Task UpdateAsync(PlantSymptom ps) { _dbSet.Update(ps); return Task.CompletedTask; }
 
-    public async Task DeleteAsync(int id)
+    public async Task DeleteAsync(long id)
     {
         var ps = await _dbSet.FindAsync(id);
         if (ps != null)

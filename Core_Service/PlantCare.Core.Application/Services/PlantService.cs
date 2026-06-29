@@ -47,7 +47,7 @@ public class PlantService : IPlantService
             PlantName = request.PlantName,
             Location = request.Location,
             AcquiredDate = EnsureUtc(request.AcquiredDate),
-            ImageUrl = request.ImageUrl,
+            ImageUrl = string.IsNullOrEmpty(request.ImageUrl) ? null : request.ImageUrl,
             Notes = request.Notes,
             IsDeleted = false,
             CreatedAt = DateTime.UtcNow
@@ -81,7 +81,11 @@ public class PlantService : IPlantService
         if (request.SpeciesId.HasValue) plant.SpeciesId = request.SpeciesId;
         if (request.Location != null) plant.Location = request.Location;
         if (request.AcquiredDate.HasValue) plant.AcquiredDate = EnsureUtc(request.AcquiredDate);
-        if (request.ImageUrl != null) plant.ImageUrl = request.ImageUrl;
+        // null = khong thay doi, "" = xoa URL (FE gui "" khi user de trong o nhap)
+        if (request.ImageUrl != null)
+        {
+            plant.ImageUrl = string.IsNullOrEmpty(request.ImageUrl) ? null : request.ImageUrl;
+        }
         if (request.Notes != null) plant.Notes = request.Notes;
         plant.UpdatedAt = DateTime.UtcNow;
 

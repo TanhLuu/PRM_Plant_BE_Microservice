@@ -21,24 +21,26 @@ Cac image da duoc build va push san len GitHub Container Registry boi CI/CD. Co 
 docker pull ghcr.io/tanhluu/plantcare-gateway:test_cicd_gateway-980afa2
 
 # AI Service (tu branch test_CICD_AI) - image moi nhat
-docker pull ghcr.io/tanhluu/plantcare-ai:test_cicd_ai-498e9d7
+docker pull ghcr.io/tanhluu/plantcare-ai:test_cicd_ai-bc4345d
 ```
 
 > Tag moi hon co the lay tu GitHub Actions -> tab "Packages" hoac tu workflow run tuong ung.
 
 ## 4. Hoac Build Local (Neu Can)
 
+> IAM va Core can GH_TOKEN de pull `PlantCare.Shared.*` packages tu GitHub Packages.
+
 ```bash
 # IAM Service
-docker build -t plantcare-iam:test -f IAM_Service/Dockerfile --build-arg GH_TOKEN=YOUR_GITHUB_TOKEN .
+docker build -t plantcare-iam:test -f IAM_Service/Dockerfile --build-arg GH_TOKEN=$GH_TOKEN .
 
 # Core Service
-docker build -t plantcare-core:test -f Core_Service/Dockerfile --build-arg GH_TOKEN=YOUR_GITHUB_TOKEN .
+docker build -t plantcare-core:test -f Core_Service/Dockerfile --build-arg GH_TOKEN=$GH_TOKEN .
 
 # AI Service
-docker build -t plantcare-ai:test -f AI_Service/Dockerfile --build-arg GH_TOKEN=YOUR_GITHUB_TOKEN .
+docker build -t plantcare-ai:test -f AI_Service/Dockerfile --build-arg GH_TOKEN=$GH_TOKEN .
 
-# Gateway Service
+# Gateway Service (khong can GH_TOKEN - chi dung proto Embed)
 docker build -t gateway-service:latest -f Gateway_Service/Dockerfile .
 ```
 
@@ -55,12 +57,12 @@ docker network create plantcare-network
 > Luu y: `ConnectionStrings__DefaultConnection` tro ve `host.docker.internal` — Postgres local chay tren may host.
 
 ```bash
-# Chay IAM Service
+# Chay IAM Service (build local)
 docker run -d --name iam-service --network plantcare-network -p 5004:5004 \
   -e "ConnectionStrings__DefaultConnection=Host=host.docker.internal;Database=plantcare;Username=postgres;Password=12345" \
   plantcare-iam:test
 
-# Chay Core Service
+# Chay Core Service (build local)
 docker run -d --name core-service --network plantcare-network -p 5005:5005 \
   -e "ConnectionStrings__DefaultConnection=Host=host.docker.internal;Database=plantcare;Username=postgres;Password=12345" \
   plantcare-core:test
@@ -70,7 +72,7 @@ docker run -d --name ai-service --network plantcare-network -p 5006:5006 \
   -e ASPNETCORE_ENVIRONMENT=Production \
   -e "ASPNETCORE_URLS=http://+:5006" \
   -e "ConnectionStrings__DefaultConnection=Host=host.docker.internal;Database=plantcare;Username=postgres;Password=12345;Search Path=ai,public" \
-  ghcr.io/tanhluu/plantcare-ai:test_cicd_ai-498e9d7
+  ghcr.io/tanhluu/plantcare-ai:test_cicd_ai-bc4345d
 
 # Chay Gateway Service (image GHCR)
 docker run -d --name gateway-service --network plantcare-network -p 52020:52020 \
@@ -94,7 +96,7 @@ NAMES             IMAGE                                                         
 gateway-service   ghcr.io/tanhluu/plantcare-gateway:test_cicd_gateway-980afa2                    Up        0.0.0.0:52020->52020/tcp
 iam-service       plantcare-iam:test                                                             Up        0.0.0.0:5004->5004/tcp
 core-service      plantcare-core:test                                                            Up        0.0.0.0:5005->5005/tcp
-ai-service        ghcr.io/tanhluu/plantcare-ai:test_cicd_ai-498e9d7                          Up        0.0.0.0:5006->5006/tcp
+ai-service        ghcr.io/tanhluu/plantcare-ai:test_cicd_ai-bc4345d                             Up        0.0.0.0:5006->5006/tcp
 ```
 
 ## 8. Kiem Tra Logs
@@ -155,11 +157,11 @@ docker network create plantcare-network
 
 # Pull lai image moi nhat tu GHCR
 docker pull ghcr.io/tanhluu/plantcare-gateway:test_cicd_gateway-980afa2
-docker pull ghcr.io/tanhluu/plantcare-ai:test_cicd_ai-498e9d7
+docker pull ghcr.io/tanhluu/plantcare-ai:test_cicd_ai-bc4345d
 
 # Build lai image local cho IAM va Core (neu can)
-docker build -t plantcare-iam:test -f IAM_Service/Dockerfile --build-arg GH_TOKEN=YOUR_GITHUB_TOKEN .
-docker build -t plantcare-core:test -f Core_Service/Dockerfile --build-arg GH_TOKEN=YOUR_GITHUB_TOKEN .
+docker build -t plantcare-iam:test -f IAM_Service/Dockerfile --build-arg GH_TOKEN=$GH_TOKEN .
+docker build -t plantcare-core:test -f Core_Service/Dockerfile --build-arg GH_TOKEN=$GH_TOKEN .
 
 # Chay lai cac lenh docker run o section 6
 ```
