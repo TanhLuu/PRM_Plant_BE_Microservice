@@ -64,10 +64,36 @@ public interface IConsultationRepository
 
 public interface INotificationRepository
 {
+    Task<Notification?> GetByIdAsync(long id);
     Task<IEnumerable<Notification>> GetByUserIdAsync(long userId);
     Task<IEnumerable<Notification>> GetUnreadByUserIdAsync(long userId);
     Task<int> GetUnreadCountAsync(long userId);
     Task<Notification> AddAsync(Notification notification);
     Task MarkAsReadAsync(long id);
     Task MarkAllAsReadAsync(long userId);
+    Task DeleteAsync(long id);
+    Task DeleteAllAsync(long userId);
+}
+
+public interface IExpertProfileRepository
+{
+    Task<ExpertProfile?> GetByUserIdAsync(long userId);
+    Task<IEnumerable<ExpertProfile>> GetAllAsync();
+    Task<ExpertProfile> AddAsync(ExpertProfile profile);
+    Task UpdateAsync(ExpertProfile profile);
+}
+
+public interface IExpertRatingRepository
+{
+    Task<ExpertRating?> GetByConsultationRequestIdAsync(long consultationRequestId);
+    Task<IEnumerable<ExpertRating>> GetByExpertIdAsync(long expertId);
+    Task<IEnumerable<ExpertRating>> GetAllAsync();
+    Task<ExpertRating> AddAsync(ExpertRating rating);
+}
+
+public interface IChatMessageRepository
+{
+    Task<IEnumerable<ChatMessage>> GetByConsultationIdAsync(long consultationId, int page, int pageSize);
+    Task<ChatMessage> AddAsync(ChatMessage message);
+    Task MarkAsReadAsync(long consultationId, long readerId);
 }

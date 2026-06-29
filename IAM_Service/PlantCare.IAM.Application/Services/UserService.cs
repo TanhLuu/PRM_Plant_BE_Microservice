@@ -64,6 +64,11 @@ public class UserService : IUserService
             throw new InvalidOperationException("User not found");
         }
 
+        if (user.Role == UserRole.Admin)
+        {
+            throw new InvalidOperationException("Không thể vô hiệu hóa tài khoản Admin");
+        }
+
         user.IsActive = false;
         user.UpdatedAt = DateTime.UtcNow;
         await _unitOfWork.Users.UpdateAsync(user);
@@ -89,6 +94,23 @@ public class UserService : IUserService
         }
 
         user.Role = UserRole.Expert;
+        user.UpdatedAt = DateTime.UtcNow;
+
+        await _unitOfWork.Users.UpdateAsync(user);
+        await _unitOfWork.SaveChangesAsync();
+
+        return MapToDto(user);
+    }
+
+    public async Task<UserDto> ActivateUserAsync(long userId)
+    {
+        var user = await _unitOfWork.Users.GetByIdAsync(userId);
+        if (user == null)
+        {
+            throw new InvalidOperationException("User not found");
+        }
+
+        user.IsActive = true;
         user.UpdatedAt = DateTime.UtcNow;
 
         await _unitOfWork.Users.UpdateAsync(user);

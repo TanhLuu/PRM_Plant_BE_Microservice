@@ -16,6 +16,9 @@ public class UnitOfWork : IUnitOfWork
     private IPlantSymptomRepository? _plantSymptoms;
     private IConsultationRepository? _consultations;
     private INotificationRepository? _notifications;
+    private IExpertProfileRepository? _expertProfiles;
+    private IExpertRatingRepository? _expertRatings;
+    private IChatMessageRepository? _chatMessages;
 
     public UnitOfWork(CoreDbContext context)
     {
@@ -29,6 +32,9 @@ public class UnitOfWork : IUnitOfWork
     public IPlantSymptomRepository PlantSymptoms => _plantSymptoms ??= new PlantSymptomRepository(_context);
     public IConsultationRepository Consultations => _consultations ??= new ConsultationRepository(_context);
     public INotificationRepository Notifications => _notifications ??= new NotificationRepository(_context);
+    public IExpertProfileRepository ExpertProfiles => _expertProfiles ??= new ExpertProfileRepository(_context);
+    public IExpertRatingRepository ExpertRatings => _expertRatings ??= new ExpertRatingRepository(_context);
+    public IChatMessageRepository ChatMessages => _chatMessages ??= new ChatMessageRepository(_context);
 
     public async Task<int> SaveChangesAsync() => await _context.SaveChangesAsync();
     public void Dispose() => _context.Dispose();

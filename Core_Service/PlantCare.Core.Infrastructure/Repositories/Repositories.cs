@@ -196,6 +196,8 @@ public class NotificationRepository : INotificationRepository
         _dbSet = context.Set<Notification>();
     }
 
+    public async Task<Notification?> GetByIdAsync(long id) => await _dbSet.FindAsync(id);
+
     public async Task<IEnumerable<Notification>> GetByUserIdAsync(long userId) =>
         await _dbSet.Where(n => n.UserId == userId).OrderByDescending(n => n.CreatedAt).ToListAsync();
 
@@ -209,11 +211,121 @@ public class NotificationRepository : INotificationRepository
     public async Task MarkAsReadAsync(long id)
     {
         var notif = await _dbSet.FindAsync(id);
-        if (notif != null) notif.IsRead = true;
+        if (notif != null)
+        {
+            notif.IsRead = true;
+            notif.ReadAt = DateTime.UtcNow;
+        }
     }
     public async Task MarkAllAsReadAsync(long userId)
     {
         var notifs = await _dbSet.Where(n => n.UserId == userId && !n.IsRead).ToListAsync();
-        notifs.ForEach(n => n.IsRead = true);
+        var now = DateTime.UtcNow;
+        notifs.ForEach(n => { n.IsRead = true; n.ReadAt = now; });
+    }
+
+    public async Task DeleteAsync(long id)
+    {
+        var notif = await _dbSet.FindAsync(id);
+        if (notif != null) _dbSet.Remove(notif);
+    }
+
+    public async Task DeleteAllAsync(long userId)
+    {
+        var notifs = await _dbSet.Where(n => n.UserId == userId).ToListAsync();
+        _dbSet.RemoveRange(notifs);
+    }
+}
+
+public class ExpertProfileRepository : IExpertProfileRepository
+{
+    private readonly CoreDbContext _context;
+    private readonly DbSet<ExpertProfile> _dbSet;
+
+    public ExpertProfileRepository(CoreDbContext context)
+    {
+        _context = context;
+        _dbSet = context.Set<ExpertProfile>();
+    }
+
+    public async Task<ExpertProfile?> GetByUserIdAsync(long userId) => 
+        await _dbSet.FirstOrDefaultAsync(p => p.UserId == userId);
+
+    public async Task<IEnumerable<ExpertProfile>> GetAllAsync() => 
+        await _dbSet.ToListAsync();
+
+    public async Task<ExpertProfile> AddAsync(ExpertProfile profile)
+    {
+        await _dbSet.AddAsync(profile);
+        return profile;
+    }
+
+    public Task UpdateAsync(ExpertProfile profile)
+    {
+        _dbSet.Update(profile);
+        return Task.CompletedTask;
+    }
+}
+
+public class ExpertRatingRepository : IExpertRatingRepository
+{
+    private readonly CoreDbContext _context;
+    private readonly DbSet<ExpertRating> _dbSet;
+
+    public ExpertRatingRepository(CoreDbContext context)
+    {
+        _context = context;
+        _dbSet = context.Set<ExpertRating>();
+    }
+
+    public async Task<ExpertRating?> GetByConsultationRequestIdAsync(long consultationRequestId) => 
+        await _dbSet.FirstOrDefaultAsync(r => r.ConsultationRequestId == consultationRequestId);
+
+    public async Task<IEnumerable<ExpertRating>> GetByExpertIdAsync(long expertId) => 
+        await _dbSet.Where(r => r.ExpertId == expertId).OrderByDescending(r => r.CreatedAt).ToListAsync();
+
+    public async Task<IEnumerable<ExpertRating>> GetAllAsync() => 
+        await _dbSet.OrderByDescending(r => r.CreatedAt).ToListAsync();
+
+    public async Task<ExpertRating> AddAsync(ExpertRating rating)
+    {
+        await _dbSet.AddAsync(rating);
+        return rating;
+    }
+}
+
+public class ChatMessageRepository : IChatMessageRepository
+{
+    private readonly CoreDbContext _context;
+    private readonly DbSet<ChatMessage> _dbSet;
+
+    public ChatMessageRepository(CoreDbContext context)
+    {
+        _context = context;
+        _dbSet = context.Set<ChatMessage>();
+    }
+
+    public async Task<IEnumerable<ChatMessage>> GetByConsultationIdAsync(long consultationId, int page, int pageSize) =>
+        await _dbSet
+            .Where(m => m.ConsultationRequestId == consultationId)
+            .OrderBy(m => m.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+    public async Task<ChatMessage> AddAsync(ChatMessage message)
+    {
+        await _dbSet.AddAsync(message);
+        return message;
+    }
+
+    public async Task MarkAsReadAsync(long consultationId, long readerId)
+    {
+        var unreadMessages = await _dbSet
+            .Where(m => m.ConsultationRequestId == consultationId
+                     && m.SenderId != readerId
+                     && !m.IsRead)
+            .ToListAsync();
+        unreadMessages.ForEach(m => m.IsRead = true);
     }
 }

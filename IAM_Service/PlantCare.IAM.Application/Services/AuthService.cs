@@ -16,13 +16,77 @@ public class AuthService : IAuthService
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly IConfiguration _configuration;
+    private readonly IEmailService _emailService;
 
     public AuthService(
         IUnitOfWork unitOfWork,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        IEmailService emailService)
     {
         _unitOfWork = unitOfWork;
         _configuration = configuration;
+        _emailService = emailService;
+    }
+
+    public async Task<CreateExpertResponse> CreateExpertAsync(CreateExpertRequest request)
+    {
+        var existingUser = await _unitOfWork.Users.GetByEmailAsync(request.Email);
+        if (existingUser != null)
+        {
+            throw new InvalidOperationException("Email already exists");
+        }
+
+        var tempPassword = GenerateTempPassword();
+
+        var user = new User
+        {
+            FullName = request.FullName,
+            Email = request.Email,
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(tempPassword),
+            Role = UserRole.Expert,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        var createdUser = await _unitOfWork.Users.AddAsync(user);
+        await _unitOfWork.SaveChangesAsync();
+
+        // Send email asynchronously (fire-and-forget)
+        _ = Task.Run(() => _emailService.SendExpertCredentialsAsync(request.Email, request.FullName, tempPassword));
+
+        return new CreateExpertResponse
+        {
+            UserId = createdUser.Id,
+            Email = createdUser.Email,
+            Message = "Expert account created successfully. Password has been sent to their email."
+        };
+    }
+
+    private static string GenerateSecureVerificationCode()
+    {
+        var bytes = new byte[4];
+        using (var rng = RandomNumberGenerator.Create())
+        {
+            rng.GetBytes(bytes);
+        }
+        var number = Math.Abs(BitConverter.ToInt32(bytes, 0)) % 900000;
+        return (number + 100000).ToString();
+    }
+
+    private static string GenerateTempPassword()
+    {
+        const string chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*";
+        var password = new char[12];
+        var bytes = new byte[12];
+        using (var rng = RandomNumberGenerator.Create())
+        {
+            rng.GetBytes(bytes);
+        }
+        for (int i = 0; i < 12; i++)
+        {
+            password[i] = chars[bytes[i] % chars.Length];
+        }
+        return new string(password);
     }
 
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
@@ -48,14 +112,11 @@ public class AuthService : IAuthService
         var createdUser = await _unitOfWork.Users.AddAsync(user);
         await _unitOfWork.SaveChangesAsync();
 
-        var accessToken = GenerateAccessToken(createdUser);
-        var refreshToken = await GenerateRefreshTokenAsync(createdUser.Id);
-
         return new AuthResponse
         {
-            AccessToken = accessToken,
-            RefreshToken = refreshToken,
-            ExpiresAt = DateTime.UtcNow.AddHours(1),
+            AccessToken = string.Empty,
+            RefreshToken = string.Empty,
+            ExpiresAt = DateTime.MinValue,
             User = MapToUserDto(createdUser)
         };
     }
@@ -142,6 +203,80 @@ public class AuthService : IAuthService
     public async Task LogoutAsync(string refreshToken)
     {
         await _unitOfWork.RefreshTokens.RevokeTokenAsync(refreshToken);
+        await _unitOfWork.SaveChangesAsync();
+    }
+
+    public async Task ResendVerificationCodeAsync(ResendVerificationCodeRequest request)
+    {
+        var user = await _unitOfWork.Users.GetByEmailAsync(request.Email);
+        if (user == null)
+        {
+            throw new InvalidOperationException("User not found");
+        }
+    }
+
+    public async Task ForgotPasswordAsync(ForgotPasswordRequest request)
+    {
+        var user = await _unitOfWork.Users.GetByEmailAsync(request.Email);
+        if (user == null)
+        {
+            return;
+        }
+
+        await _unitOfWork.VerificationCodes.InvalidatePreviousCodesAsync(user.Id, VerificationCodeType.PasswordReset);
+
+        var code = GenerateSecureVerificationCode();
+        var verificationCode = new VerificationCode
+        {
+            UserId = user.Id,
+            Code = code,
+            Type = VerificationCodeType.PasswordReset,
+            ExpiredAt = DateTime.UtcNow.AddMinutes(5),
+            CreatedAt = DateTime.UtcNow
+        };
+
+        await _unitOfWork.VerificationCodes.AddAsync(verificationCode);
+        await _unitOfWork.SaveChangesAsync();
+
+        // Send email asynchronously (fire-and-forget)
+        _ = Task.Run(() => _emailService.SendVerificationCodeAsync(user.Email, user.FullName, code, VerificationCodeType.PasswordReset));
+    }
+
+    public async Task ResetPasswordAsync(ResetPasswordRequest request)
+    {
+        var user = await _unitOfWork.Users.GetByEmailAsync(request.Email);
+        if (user == null)
+        {
+            throw new InvalidOperationException("User not found");
+        }
+
+        var activeCode = await _unitOfWork.VerificationCodes.GetActiveCodeAsync(user.Id, VerificationCodeType.PasswordReset);
+        if (activeCode == null)
+        {
+            throw new InvalidOperationException("No active verification code found. Please request a new one.");
+        }
+
+        if (activeCode.IsLocked)
+        {
+            throw new InvalidOperationException($"Too many failed attempts. Please try again after {activeCode.LockedUntil:HH:mm:ss}");
+        }
+
+        var validCode = await _unitOfWork.VerificationCodes.GetValidCodeAsync(user.Id, request.Code, VerificationCodeType.PasswordReset);
+        if (validCode == null)
+        {
+            var currentCode = await _unitOfWork.VerificationCodes.GetActiveCodeAsync(user.Id, VerificationCodeType.PasswordReset);
+            var remainingAttempts = 5 - (currentCode?.FailedAttempts ?? 0);
+            throw new InvalidOperationException($"Invalid verification code. {remainingAttempts} attempts remaining.");
+        }
+
+        await _unitOfWork.VerificationCodes.MarkAsUsedAsync(validCode);
+        await _unitOfWork.VerificationCodes.ResetFailedAttemptsAsync(validCode);
+
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
+        user.UpdatedAt = DateTime.UtcNow;
+        await _unitOfWork.Users.UpdateAsync(user);
+
+        await _unitOfWork.RefreshTokens.RevokeAllUserTokensAsync(user.Id);
         await _unitOfWork.SaveChangesAsync();
     }
 

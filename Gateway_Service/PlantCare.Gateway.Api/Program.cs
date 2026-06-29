@@ -4,8 +4,9 @@ using Ocelot.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Load Ocelot configuration
-builder.Configuration.AddJsonFile("ocelot.json", optional: false, reloadOnChange: true);
+// Load Ocelot configuration - use local config for development
+var configFile = builder.Environment.IsDevelopment() ? "ocelot.local.json" : "ocelot.json";
+builder.Configuration.AddJsonFile(configFile, optional: false, reloadOnChange: true);
 
 // Http Client với SSL bypass
 builder.Services.AddHttpClient("iam-service", client =>
@@ -28,7 +29,7 @@ builder.Services.AddHttpClient("ai-service", client =>
 
 builder.Services.AddHttpClient("core-service", client =>
 {
-    client.BaseAddress = new Uri("https://localhost:5002");
+    client.BaseAddress = new Uri("http://localhost:5005");
     client.DefaultRequestHeaders.Add("Accept", "application/json");
 }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
 {
@@ -58,6 +59,31 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors("AllowAll");
+
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path.Value;
+    if (path != null && (path.Contains("/hubs/chat", StringComparison.OrdinalIgnoreCase) || 
+                         path.Contains("/hubs/notification", StringComparison.OrdinalIgnoreCase)))
+    {
+        if (context.Request.Headers.TryGetValue("Authorization", out var authHeader))
+        {
+            var token = authHeader.ToString().Replace("Bearer ", "", StringComparison.OrdinalIgnoreCase).Trim();
+            if (!string.IsNullOrEmpty(token))
+            {
+                var queryString = context.Request.QueryString.Value ?? "";
+                if (!queryString.Contains("access_token=", StringComparison.OrdinalIgnoreCase))
+                {
+                    var prefix = string.IsNullOrEmpty(queryString) ? "?" : queryString + "&";
+                    context.Request.QueryString = new QueryString($"{prefix}access_token={Uri.EscapeDataString(token)}");
+                }
+            }
+        }
+    }
+    await next();
+});
+
+app.UseWebSockets();
 app.UseOcelot().Wait();
 app.MapControllers();
 

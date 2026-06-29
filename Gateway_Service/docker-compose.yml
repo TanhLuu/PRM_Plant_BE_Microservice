@@ -7,16 +7,34 @@ services:
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
     networks:
-      - gateway_plant-network
+      - plant-network
+    restart: unless-stopped
+    depends_on:
+      - iam-service
+      - core-service
+      - ai-api
+
+  iam-service:
+    image: ghcr.io/tanhluu/iam-service:latest
+    container_name: iam-service
+    networks:
+      - plant-network
+    restart: unless-stopped
+
+  core-service:
+    image: ghcr.io/tanhluu/core-service:latest
+    container_name: core-service
+    networks:
+      - plant-network
     restart: unless-stopped
 
   ai-api:
     image: ghcr.io/tanhluu/ai-service:latest
     container_name: ai-api
     networks:
-      - gateway_plant-network
+      - plant-network
     restart: unless-stopped
 
 networks:
-  gateway_plant-network:
+  plant-network:
     driver: bridge
