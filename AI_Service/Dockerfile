@@ -18,19 +18,19 @@ RUN echo '<?xml version="1.0" encoding="utf-8"?>\
   </packageSourceCredentials>\
 </configuration>' > /src/nuget.config
 
-COPY PlantCare.AI.Api/PlantCare.AI.Api.csproj PlantCare.AI.Api/
-COPY PlantCare.AI.Application/PlantCare.AI.Application.csproj PlantCare.AI.Application/
-COPY PlantCare.AI.Domain/PlantCare.AI.Domain.csproj PlantCare.AI.Domain/
-COPY PlantCare.AI.Infrastructure/PlantCare.AI.Infrastructure.csproj PlantCare.AI.Infrastructure/
+COPY AI_Service/PlantCare.AI.Api/PlantCare.AI.Api.csproj AI_Service/PlantCare.AI.Api/
+COPY AI_Service/PlantCare.AI.Application/PlantCare.AI.Application.csproj AI_Service/PlantCare.AI.Application/
+COPY AI_Service/PlantCare.AI.Domain/PlantCare.AI.Domain.csproj AI_Service/PlantCare.AI.Domain/
+COPY AI_Service/PlantCare.AI.Infrastructure/PlantCare.AI.Infrastructure.csproj AI_Service/PlantCare.AI.Infrastructure/
 
-RUN dotnet restore PlantCare.AI.Api/PlantCare.AI.Api.csproj
+RUN dotnet restore AI_Service/PlantCare.AI.Api/PlantCare.AI.Api.csproj
 
-COPY PlantCare.AI.Api/ PlantCare.AI.Api/
-COPY PlantCare.AI.Application/ PlantCare.AI.Application/
-COPY PlantCare.AI.Domain/ PlantCare.AI.Domain/
-COPY PlantCare.AI.Infrastructure/ PlantCare.AI.Infrastructure/
+COPY AI_Service/PlantCare.AI.Api/ AI_Service/PlantCare.AI.Api/
+COPY AI_Service/PlantCare.AI.Application/ AI_Service/PlantCare.AI.Application/
+COPY AI_Service/PlantCare.AI.Domain/ AI_Service/PlantCare.AI.Domain/
+COPY AI_Service/PlantCare.AI.Infrastructure/ AI_Service/PlantCare.AI.Infrastructure/
 
-WORKDIR /src/PlantCare.AI.Api
+WORKDIR /src/AI_Service/PlantCare.AI.Api
 RUN dotnet build PlantCare.AI.Api.csproj -c Release -o /app/build
 
 FROM build AS publish
@@ -38,5 +38,7 @@ RUN dotnet publish PlantCare.AI.Api.csproj -c Release -o /app/publish
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
 WORKDIR /app
+ENV ASPNETCORE_URLS=http://+:5006
+EXPOSE 5006
 COPY --from=publish /app/publish .
 ENTRYPOINT ["dotnet", "PlantCare.AI.Api.dll"]

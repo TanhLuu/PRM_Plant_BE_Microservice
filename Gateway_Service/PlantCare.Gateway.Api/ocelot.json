@@ -205,8 +205,8 @@
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "ai-api",
-          "Port": 8080
+          "Host": "ai-service",
+          "Port": 5006
         }
       ],
       "Priority": 1
@@ -218,8 +218,8 @@
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "ai-api",
-          "Port": 8080
+          "Host": "ai-service",
+          "Port": 5006
         }
       ],
       "Priority": 1
