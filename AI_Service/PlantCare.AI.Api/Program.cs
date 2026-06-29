@@ -54,7 +54,7 @@ builder.Services.AddGrpc();
 builder.WebHost.ConfigureKestrel(options =>
 {
     // HTTP/1.1 for REST endpoints (Swagger, etc.)
-    options.ListenAnyIP(8080, listenOptions =>
+    options.ListenAnyIP(5006, listenOptions =>
     {
         listenOptions.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1;
     });
