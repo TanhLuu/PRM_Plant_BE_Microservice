@@ -11,7 +11,6 @@ public class PlantDto
     public string PlantName { get; set; } = string.Empty;
     public string? Location { get; set; }
     public DateTime? AcquiredDate { get; set; }
-    public byte? CurrentHealthScore { get; set; }
     public DateTime? LastWateredAt { get; set; }
     public DateTime? LastFertilizedAt { get; set; }
     public DateTime? NextWateringAt { get; set; }

@@ -142,7 +142,6 @@ public class CareServiceTests
             UserId = userId,
             SpeciesId = 1,
             Location = "Test Location",
-            CurrentHealthScore = 85,
             IsDeleted = false,
             CreatedAt = DateTime.UtcNow
         };

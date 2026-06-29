@@ -34,12 +34,11 @@ message PlantResponse {
   string plant_name = 5;
   string location = 6;
   int64 acquired_date_ticks = 7;
-  int32 current_health_score = 8;
-  int64 last_watered_at_ticks = 9;
-  int64 last_fertilized_at_ticks = 10;
-  int64 next_watering_at_ticks = 11;
-  string image_url = 12;
-  string notes = 13;
+  int64 last_watered_at_ticks = 8;
+  int64 last_fertilized_at_ticks = 9;
+  int64 next_watering_at_ticks = 10;
+  string image_url = 11;
+  string notes = 12;
 }
 
 message PlantsListResponse {
@@ -48,7 +47,6 @@ message PlantsListResponse {
 
 message PlantCountResponse {
   int32 total_plants = 1;
-  int32 healthy_plants = 2;
   int32 plants_needing_water = 3;
 }
 

@@ -28,12 +28,11 @@ message PlantData {
   string plant_name = 5;
   string location = 6;
   string acquired_date = 7;
-  int32 current_health_score = 8;
-  string last_watered_at = 9;
-  string last_fertilized_at = 10;
-  string next_watering_at = 11;
-  string image_url = 12;
-  string notes = 13;
+  string last_watered_at = 8;
+  string last_fertilized_at = 9;
+  string next_watering_at = 10;
+  string image_url = 11;
+  string notes = 12;
 }
 
 message GetSymptomsRequest {

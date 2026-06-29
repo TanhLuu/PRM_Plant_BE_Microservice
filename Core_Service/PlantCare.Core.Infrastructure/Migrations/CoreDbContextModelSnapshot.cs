@@ -59,7 +59,7 @@ namespace PlantCare.Core.Infrastructure.Migrations
                             ActionDate = new DateTime(2026, 6, 22, 9, 0, 0, 0, DateTimeKind.Utc),
                             ActionType = 0,
                             CreatedAt = new DateTime(2026, 6, 22, 9, 0, 0, 0, DateTimeKind.Utc),
-                            Notes = "Tưới 200ml nước, đất đã khô.",
+                            Notes = "Tuoi 200ml nuoc, dat da kho.",
                             PlantId = 1L
                         },
                         new
@@ -68,7 +68,7 @@ namespace PlantCare.Core.Infrastructure.Migrations
                             ActionDate = new DateTime(2026, 5, 10, 9, 0, 0, 0, DateTimeKind.Utc),
                             ActionType = 1,
                             CreatedAt = new DateTime(2026, 5, 10, 9, 0, 0, 0, DateTimeKind.Utc),
-                            Notes = "Bón phân NPK 20-20-15.",
+                            Notes = "Bon phan NPK 20-20-15.",
                             PlantId = 1L
                         },
                         new
@@ -77,7 +77,7 @@ namespace PlantCare.Core.Infrastructure.Migrations
                             ActionDate = new DateTime(2026, 6, 15, 8, 0, 0, 0, DateTimeKind.Utc),
                             ActionType = 0,
                             CreatedAt = new DateTime(2026, 6, 15, 8, 0, 0, 0, DateTimeKind.Utc),
-                            Notes = "Tưới nhẹ, đất vẫn còn ẩm.",
+                            Notes = "Tuoi nhe, dat van con am.",
                             PlantId = 2L
                         },
                         new
@@ -86,7 +86,7 @@ namespace PlantCare.Core.Infrastructure.Migrations
                             ActionDate = new DateTime(2026, 6, 24, 7, 30, 0, 0, DateTimeKind.Utc),
                             ActionType = 0,
                             CreatedAt = new DateTime(2026, 6, 24, 7, 30, 0, 0, DateTimeKind.Utc),
-                            Notes = "Tưới 150ml nước.",
+                            Notes = "Tuoi 150ml nuoc.",
                             PlantId = 3L
                         },
                         new
@@ -95,7 +95,7 @@ namespace PlantCare.Core.Infrastructure.Migrations
                             ActionDate = new DateTime(2026, 6, 18, 7, 30, 0, 0, DateTimeKind.Utc),
                             ActionType = 4,
                             CreatedAt = new DateTime(2026, 6, 18, 7, 30, 0, 0, DateTimeKind.Utc),
-                            Notes = "Phun thuốc trừ rệp, lá có dấu hiệu bị côn trùng.",
+                            Notes = "Phun thuoc tru rep, la co dau hieu bi con trung.",
                             PlantId = 3L
                         },
                         new
@@ -104,7 +104,7 @@ namespace PlantCare.Core.Infrastructure.Migrations
                             ActionDate = new DateTime(2026, 6, 10, 10, 0, 0, 0, DateTimeKind.Utc),
                             ActionType = 2,
                             CreatedAt = new DateTime(2026, 6, 10, 10, 0, 0, 0, DateTimeKind.Utc),
-                            Notes = "Cắt tỉa lá vàng, dây leo đã dài.",
+                            Notes = "Cat tia la vang, day leo da dai.",
                             PlantId = 4L
                         });
                 });
@@ -341,9 +341,6 @@ namespace PlantCare.Core.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<byte?>("CurrentHealthScore")
-                        .HasColumnType("smallint");
-
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -393,15 +390,14 @@ namespace PlantCare.Core.Infrastructure.Migrations
                             Id = 1L,
                             AcquiredDate = new DateTime(2024, 3, 15, 0, 0, 0, 0, DateTimeKind.Utc),
                             CreatedAt = new DateTime(2024, 3, 15, 0, 0, 0, 0, DateTimeKind.Utc),
-                            CurrentHealthScore = (byte)85,
                             ImageUrl = "https://example.com/plants/monstera1.jpg",
                             IsDeleted = false,
                             LastFertilizedAt = new DateTime(2026, 5, 10, 9, 0, 0, 0, DateTimeKind.Utc),
                             LastWateredAt = new DateTime(2026, 6, 22, 9, 0, 0, 0, DateTimeKind.Utc),
-                            Location = "Phòng khách",
+                            Location = "Phong khach",
                             NextWateringAt = new DateTime(2026, 6, 29, 9, 0, 0, 0, DateTimeKind.Utc),
-                            Notes = "Cây trồng đầu tiên, tưới nước đều đặn mỗi tuần.",
-                            PlantName = "Monstera của mẹ",
+                            Notes = "Cay trong dau tien, tuoi nuoc deu dan moi tuan.",
+                            PlantName = "Monstera cua me",
                             SpeciesId = 1L,
                             UserId = 3L
                         },
@@ -410,13 +406,12 @@ namespace PlantCare.Core.Infrastructure.Migrations
                             Id = 2L,
                             AcquiredDate = new DateTime(2024, 5, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             CreatedAt = new DateTime(2024, 5, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            CurrentHealthScore = (byte)92,
                             IsDeleted = false,
                             LastWateredAt = new DateTime(2026, 6, 15, 8, 0, 0, 0, DateTimeKind.Utc),
-                            Location = "Phòng làm việc",
+                            Location = "Phong lam viec",
                             NextWateringAt = new DateTime(2026, 6, 29, 8, 0, 0, 0, DateTimeKind.Utc),
-                            Notes = "Rất dễ chăm, ít cần tưới.",
-                            PlantName = "Snake Plant bàn làm việc",
+                            Notes = "Rat de cham, it can tuoi.",
+                            PlantName = "Snake Plant ban lam viec",
                             SpeciesId = 2L,
                             UserId = 3L
                         },
@@ -425,15 +420,14 @@ namespace PlantCare.Core.Infrastructure.Migrations
                             Id = 3L,
                             AcquiredDate = new DateTime(2024, 6, 10, 0, 0, 0, 0, DateTimeKind.Utc),
                             CreatedAt = new DateTime(2024, 6, 10, 0, 0, 0, 0, DateTimeKind.Utc),
-                            CurrentHealthScore = (byte)78,
                             ImageUrl = "https://example.com/plants/pothos1.jpg",
                             IsDeleted = false,
                             LastFertilizedAt = new DateTime(2026, 4, 20, 7, 30, 0, 0, DateTimeKind.Utc),
                             LastWateredAt = new DateTime(2026, 6, 24, 7, 30, 0, 0, DateTimeKind.Utc),
-                            Location = "Ban công",
+                            Location = "Ban cong",
                             NextWateringAt = new DateTime(2026, 7, 1, 7, 30, 0, 0, DateTimeKind.Utc),
-                            Notes = "Lá hơi vàng gần đây, cần theo dõi.",
-                            PlantName = "Pothos ban công",
+                            Notes = "La hoi vang gan day, can theo doi.",
+                            PlantName = "Pothos ban cong",
                             SpeciesId = 3L,
                             UserId = 3L
                         },
@@ -442,14 +436,13 @@ namespace PlantCare.Core.Infrastructure.Migrations
                             Id = 4L,
                             AcquiredDate = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            CurrentHealthScore = (byte)95,
                             IsDeleted = false,
                             LastFertilizedAt = new DateTime(2026, 5, 20, 10, 0, 0, 0, DateTimeKind.Utc),
                             LastWateredAt = new DateTime(2026, 6, 25, 10, 0, 0, 0, DateTimeKind.Utc),
-                            Location = "Văn phòng admin",
+                            Location = "Van phong admin",
                             NextWateringAt = new DateTime(2026, 7, 2, 10, 0, 0, 0, DateTimeKind.Utc),
-                            Notes = "Cây trang trí văn phòng.",
-                            PlantName = "Monstera văn phòng",
+                            Notes = "Cay trang tri van phong.",
+                            PlantName = "Monstera van phong",
                             SpeciesId = 1L,
                             UserId = 1L
                         });
@@ -569,7 +562,7 @@ namespace PlantCare.Core.Infrastructure.Migrations
                         new
                         {
                             Id = 1L,
-                            Notes = "Một vài lá phía dưới chuyển vàng.",
+                            Notes = "Mot vai la phia duoi chuyen vang.",
                             PlantId = 1L,
                             RecordedAt = new DateTime(2026, 6, 20, 9, 0, 0, 0, DateTimeKind.Utc),
                             SeverityLevel = 1,
@@ -578,7 +571,7 @@ namespace PlantCare.Core.Infrastructure.Migrations
                         new
                         {
                             Id = 2L,
-                            Notes = "Nhiều lá vàng, kiểm tra độ ẩm đất.",
+                            Notes = "Nhieu la vang, kiem tra do am dat.",
                             PlantId = 3L,
                             RecordedAt = new DateTime(2026, 6, 23, 7, 30, 0, 0, DateTimeKind.Utc),
                             SeverityLevel = 2,
@@ -587,7 +580,7 @@ namespace PlantCare.Core.Infrastructure.Migrations
                         new
                         {
                             Id = 3L,
-                            Notes = "Phát hiện rệp ở mặt dưới lá.",
+                            Notes = "Phat hien rep o mat duoi la.",
                             PlantId = 3L,
                             RecordedAt = new DateTime(2026, 6, 18, 7, 30, 0, 0, DateTimeKind.Utc),
                             SeverityLevel = 3,

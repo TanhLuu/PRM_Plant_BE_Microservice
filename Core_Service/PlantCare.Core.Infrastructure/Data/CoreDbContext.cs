@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using PlantCare.Core.Domain.Entities;
 using PlantCare.Shared.Domain.Enums;
 
@@ -25,7 +25,7 @@ public class CoreDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
-        
+
         // Use core schema
         modelBuilder.HasDefaultSchema("core");
 
@@ -87,15 +87,14 @@ public class CoreDbContext : DbContext
                 Id = 1,
                 UserId = 3,
                 SpeciesId = 1,
-                PlantName = "Monstera của mẹ",
-                Location = "Phòng khách",
+                PlantName = "Monstera cua me",
+                Location = "Phong khach",
                 AcquiredDate = new DateTime(2024, 3, 15, 0, 0, 0, DateTimeKind.Utc),
-                CurrentHealthScore = 85,
                 LastWateredAt = new DateTime(2026, 6, 22, 9, 0, 0, DateTimeKind.Utc),
                 LastFertilizedAt = new DateTime(2026, 5, 10, 9, 0, 0, DateTimeKind.Utc),
                 NextWateringAt = new DateTime(2026, 6, 29, 9, 0, 0, DateTimeKind.Utc),
                 ImageUrl = "https://example.com/plants/monstera1.jpg",
-                Notes = "Cây trồng đầu tiên, tưới nước đều đặn mỗi tuần.",
+                Notes = "Cay trong dau tien, tuoi nuoc deu dan moi tuan.",
                 IsDeleted = false,
                 CreatedAt = new DateTime(2024, 3, 15, 0, 0, 0, DateTimeKind.Utc)
             },
@@ -104,13 +103,12 @@ public class CoreDbContext : DbContext
                 Id = 2,
                 UserId = 3,
                 SpeciesId = 2,
-                PlantName = "Snake Plant bàn làm việc",
-                Location = "Phòng làm việc",
+                PlantName = "Snake Plant ban lam viec",
+                Location = "Phong lam viec",
                 AcquiredDate = new DateTime(2024, 5, 1, 0, 0, 0, DateTimeKind.Utc),
-                CurrentHealthScore = 92,
                 LastWateredAt = new DateTime(2026, 6, 15, 8, 0, 0, DateTimeKind.Utc),
                 NextWateringAt = new DateTime(2026, 6, 29, 8, 0, 0, DateTimeKind.Utc),
-                Notes = "Rất dễ chăm, ít cần tưới.",
+                Notes = "Rat de cham, it can tuoi.",
                 IsDeleted = false,
                 CreatedAt = new DateTime(2024, 5, 1, 0, 0, 0, DateTimeKind.Utc)
             },
@@ -119,15 +117,14 @@ public class CoreDbContext : DbContext
                 Id = 3,
                 UserId = 3,
                 SpeciesId = 3,
-                PlantName = "Pothos ban công",
-                Location = "Ban công",
+                PlantName = "Pothos ban cong",
+                Location = "Ban cong",
                 AcquiredDate = new DateTime(2024, 6, 10, 0, 0, 0, DateTimeKind.Utc),
-                CurrentHealthScore = 78,
                 LastWateredAt = new DateTime(2026, 6, 24, 7, 30, 0, DateTimeKind.Utc),
                 LastFertilizedAt = new DateTime(2026, 4, 20, 7, 30, 0, DateTimeKind.Utc),
                 NextWateringAt = new DateTime(2026, 7, 1, 7, 30, 0, DateTimeKind.Utc),
                 ImageUrl = "https://example.com/plants/pothos1.jpg",
-                Notes = "Lá hơi vàng gần đây, cần theo dõi.",
+                Notes = "La hoi vang gan day, can theo doi.",
                 IsDeleted = false,
                 CreatedAt = new DateTime(2024, 6, 10, 0, 0, 0, DateTimeKind.Utc)
             },
@@ -136,14 +133,13 @@ public class CoreDbContext : DbContext
                 Id = 4,
                 UserId = 1,
                 SpeciesId = 1,
-                PlantName = "Monstera văn phòng",
-                Location = "Văn phòng admin",
+                PlantName = "Monstera van phong",
+                Location = "Van phong admin",
                 AcquiredDate = new DateTime(2024, 2, 1, 0, 0, 0, DateTimeKind.Utc),
-                CurrentHealthScore = 95,
                 LastWateredAt = new DateTime(2026, 6, 25, 10, 0, 0, DateTimeKind.Utc),
                 LastFertilizedAt = new DateTime(2026, 5, 20, 10, 0, 0, DateTimeKind.Utc),
                 NextWateringAt = new DateTime(2026, 7, 2, 10, 0, 0, DateTimeKind.Utc),
-                Notes = "Cây trang trí văn phòng.",
+                Notes = "Cay trang tri van phong.",
                 IsDeleted = false,
                 CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, DateTimeKind.Utc)
             }
@@ -156,7 +152,7 @@ public class CoreDbContext : DbContext
                 Id = 1,
                 PlantId = 1,
                 ActionType = CareActionType.Watering,
-                Notes = "Tưới 200ml nước, đất đã khô.",
+                Notes = "Tuoi 200ml nuoc, dat da kho.",
                 ActionDate = new DateTime(2026, 6, 22, 9, 0, 0, DateTimeKind.Utc),
                 CreatedAt = new DateTime(2026, 6, 22, 9, 0, 0, DateTimeKind.Utc)
             },
@@ -165,7 +161,7 @@ public class CoreDbContext : DbContext
                 Id = 2,
                 PlantId = 1,
                 ActionType = CareActionType.Fertilizing,
-                Notes = "Bón phân NPK 20-20-15.",
+                Notes = "Bon phan NPK 20-20-15.",
                 ActionDate = new DateTime(2026, 5, 10, 9, 0, 0, DateTimeKind.Utc),
                 CreatedAt = new DateTime(2026, 5, 10, 9, 0, 0, DateTimeKind.Utc)
             },
@@ -174,7 +170,7 @@ public class CoreDbContext : DbContext
                 Id = 3,
                 PlantId = 2,
                 ActionType = CareActionType.Watering,
-                Notes = "Tưới nhẹ, đất vẫn còn ẩm.",
+                Notes = "Tuoi nhe, dat van con am.",
                 ActionDate = new DateTime(2026, 6, 15, 8, 0, 0, DateTimeKind.Utc),
                 CreatedAt = new DateTime(2026, 6, 15, 8, 0, 0, DateTimeKind.Utc)
             },
@@ -183,7 +179,7 @@ public class CoreDbContext : DbContext
                 Id = 4,
                 PlantId = 3,
                 ActionType = CareActionType.Watering,
-                Notes = "Tưới 150ml nước.",
+                Notes = "Tuoi 150ml nuoc.",
                 ActionDate = new DateTime(2026, 6, 24, 7, 30, 0, DateTimeKind.Utc),
                 CreatedAt = new DateTime(2026, 6, 24, 7, 30, 0, DateTimeKind.Utc)
             },
@@ -192,7 +188,7 @@ public class CoreDbContext : DbContext
                 Id = 5,
                 PlantId = 3,
                 ActionType = CareActionType.PestControl,
-                Notes = "Phun thuốc trừ rệp, lá có dấu hiệu bị côn trùng.",
+                Notes = "Phun thuoc tru rep, la co dau hieu bi con trung.",
                 ActionDate = new DateTime(2026, 6, 18, 7, 30, 0, DateTimeKind.Utc),
                 CreatedAt = new DateTime(2026, 6, 18, 7, 30, 0, DateTimeKind.Utc)
             },
@@ -201,7 +197,7 @@ public class CoreDbContext : DbContext
                 Id = 6,
                 PlantId = 4,
                 ActionType = CareActionType.Pruning,
-                Notes = "Cắt tỉa lá vàng, dây leo đã dài.",
+                Notes = "Cat tia la vang, day leo da dai.",
                 ActionDate = new DateTime(2026, 6, 10, 10, 0, 0, DateTimeKind.Utc),
                 CreatedAt = new DateTime(2026, 6, 10, 10, 0, 0, DateTimeKind.Utc)
             }
@@ -215,7 +211,7 @@ public class CoreDbContext : DbContext
                 PlantId = 1,
                 SymptomId = 1,
                 SeverityLevel = SeverityLevel.Mild,
-                Notes = "Một vài lá phía dưới chuyển vàng.",
+                Notes = "Mot vai la phia duoi chuyen vang.",
                 RecordedAt = new DateTime(2026, 6, 20, 9, 0, 0, DateTimeKind.Utc)
             },
             new PlantSymptom
@@ -224,7 +220,7 @@ public class CoreDbContext : DbContext
                 PlantId = 3,
                 SymptomId = 1,
                 SeverityLevel = SeverityLevel.Moderate,
-                Notes = "Nhiều lá vàng, kiểm tra độ ẩm đất.",
+                Notes = "Nhieu la vang, kiem tra do am dat.",
                 RecordedAt = new DateTime(2026, 6, 23, 7, 30, 0, DateTimeKind.Utc)
             },
             new PlantSymptom
@@ -233,7 +229,7 @@ public class CoreDbContext : DbContext
                 PlantId = 3,
                 SymptomId = 6,
                 SeverityLevel = SeverityLevel.Severe,
-                Notes = "Phát hiện rệp ở mặt dưới lá.",
+                Notes = "Phat hien rep o mat duoi la.",
                 RecordedAt = new DateTime(2026, 6, 18, 7, 30, 0, DateTimeKind.Utc)
             }
         );
