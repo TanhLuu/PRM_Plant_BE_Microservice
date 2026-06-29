@@ -49,7 +49,6 @@ public class PlantService : IPlantService
             AcquiredDate = EnsureUtc(request.AcquiredDate),
             ImageUrl = request.ImageUrl,
             Notes = request.Notes,
-            CurrentHealthScore = 100,
             IsDeleted = false,
             CreatedAt = DateTime.UtcNow
         };
@@ -122,7 +121,6 @@ public class PlantService : IPlantService
             PlantName = plant.PlantName,
             Location = plant.Location,
             AcquiredDate = plant.AcquiredDate,
-            CurrentHealthScore = plant.CurrentHealthScore,
             LastWateredAt = plant.LastWateredAt,
             LastFertilizedAt = plant.LastFertilizedAt,
             NextWateringAt = plant.NextWateringAt,

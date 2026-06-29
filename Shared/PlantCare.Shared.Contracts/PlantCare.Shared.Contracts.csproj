@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PackageId>PlantCare.Shared.Contracts</PackageId>
-    <Version>1.0.0</Version>
+    <Version>1.0.0-preview.18</Version>
     <Authors>PlantCare Team</Authors>
     <Company>PlantCare</Company>
     <Description>gRPC IAM and Core service contracts with protobuf definitions</Description>

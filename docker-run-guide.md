@@ -1,32 +1,32 @@
-# Hướng Dẫn Build và Chạy Docker Services
+# Huong Dan Build va Chay Docker Services
 
-## 1. Yêu Cầu
+## 1. Yeu Cau
 
-- Docker Desktop đã được cài đặt và đang chạy
-- PostgreSQL local đã có sẵn (database: `plantcare`, user: `postgres`, password: `12345`)
-- GitHub Token có quyền đọc private packages (nếu pull image từ GHCR)
+- Docker Desktop da duoc cai dat va dang chay
+- PostgreSQL local da co san (database: `plantcare`, user: `postgres`, password: `12345`)
+- GitHub Token co quyen doc private packages (neu pull image tu GHCR)
 
-## 2. Tạo Database (Nếu Chưa Có)
+## 2. Tao Database (Neu Chua Co)
 
 ```bash
 psql -U postgres -c "CREATE DATABASE plantcare;"
 ```
 
-## 3. Pull Images Từ GHCR (Khuyến Nghị)
+## 3. Pull Images Tu GHCR (Khuyen Nghi)
 
-Các image đã được build và push sẵn lên GitHub Container Registry bởi CI/CD. Có thể pull về dùng ngay:
+Cac image da duoc build va push san len GitHub Container Registry boi CI/CD. Co the pull ve dung ngay:
 
 ```bash
-# Gateway Service (từ branch test_CICD_Gateway)
+# Gateway Service (tu branch test_CICD_Gateway)
 docker pull ghcr.io/tanhluu/plantcare-gateway:test_cicd_gateway-980afa2
 
-# AI Service (từ branch test_CICD_AI)
-docker pull ghcr.io/tanhluu/ai-service:test_cicd_ai-8c92a35cab9a918f81b04cf6c4e1168672ea8808
+# AI Service (tu branch test_CICD_AI) - image moi nhat
+docker pull ghcr.io/tanhluu/plantcare-ai:test_cicd_ai-498e9d7
 ```
 
-> Tag mới hơn có thể lấy từ GitHub Actions → tab "Packages" hoặc từ workflow run tương ứng.
+> Tag moi hon co the lay tu GitHub Actions -> tab "Packages" hoac tu workflow run tuong ung.
 
-## 4. Hoặc Build Local (Nếu Cần)
+## 4. Hoac Build Local (Neu Can)
 
 ```bash
 # IAM Service
@@ -42,61 +42,62 @@ docker build -t plantcare-ai:test -f AI_Service/Dockerfile --build-arg GH_TOKEN=
 docker build -t gateway-service:latest -f Gateway_Service/Dockerfile .
 ```
 
-## 5. Tạo Network Chung
+## 5. Tao Network Chung
 
-Tất cả các service (gateway, iam, core, ai) phải cùng nằm trên network `plantcare-network` để giao tiếp nội bộ.
+Tat ca cac service (gateway, iam, core, ai) phai cung nam tren network `plantcare-network` de giao tiep noi bo.
 
 ```bash
 docker network create plantcare-network
 ```
 
-## 6. Chạy Từng Service
+## 6. Chay Tung Service
 
-> Lưu ý: `ConnectionStrings__DefaultConnection` trỏ về `host.docker.internal` — Postgres local chạy trên máy host.
+> Luu y: `ConnectionStrings__DefaultConnection` tro ve `host.docker.internal` — Postgres local chay tren may host.
 
 ```bash
-# Chạy IAM Service
+# Chay IAM Service
 docker run -d --name iam-service --network plantcare-network -p 5004:5004 \
   -e "ConnectionStrings__DefaultConnection=Host=host.docker.internal;Database=plantcare;Username=postgres;Password=12345" \
   plantcare-iam:test
 
-# Chạy Core Service
+# Chay Core Service
 docker run -d --name core-service --network plantcare-network -p 5005:5005 \
   -e "ConnectionStrings__DefaultConnection=Host=host.docker.internal;Database=plantcare;Username=postgres;Password=12345" \
   plantcare-core:test
 
-# Chạy AI Service (image GHCR)
+# Chay AI Service (image GHCR - tag moi nhat, listen tren 5006)
 docker run -d --name ai-service --network plantcare-network -p 5006:5006 \
   -e ASPNETCORE_ENVIRONMENT=Production \
-  -e "ConnectionStrings__DefaultConnection=Host=host.docker.internal;Database=plantcare;Username=postgres;Password=12345" \
-  ghcr.io/tanhluu/ai-service:test_cicd_ai-8c92a35cab9a918f81b04cf6c4e1168672ea8808
+  -e "ASPNETCORE_URLS=http://+:5006" \
+  -e "ConnectionStrings__DefaultConnection=Host=host.docker.internal;Database=plantcare;Username=postgres;Password=12345;Search Path=ai,public" \
+  ghcr.io/tanhluu/plantcare-ai:test_cicd_ai-498e9d7
 
-# Chạy Gateway Service (image GHCR)
+# Chay Gateway Service (image GHCR)
 docker run -d --name gateway-service --network plantcare-network -p 52020:52020 \
   -e ASPNETCORE_ENVIRONMENT=Production \
   ghcr.io/tanhluu/plantcare-gateway:test_cicd_gateway-980afa2
 ```
 
-## 7. Kiểm Tra Containers
+## 7. Kiem Tra Containers
 
 ```bash
 docker ps --format "table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}"
 
-# Xác nhận cả 4 container đều cùng network plantcare-network
+# Xac nhan ca 4 container deu cung network plantcare-network
 docker network inspect plantcare-network --format "{{range .Containers}}{{.Name}} {{end}}"
 ```
 
-Kết quả mong đợi:
+Ket qua mong doi:
 
 ```
 NAMES             IMAGE                                                                          STATUS    PORTS
 gateway-service   ghcr.io/tanhluu/plantcare-gateway:test_cicd_gateway-980afa2                    Up        0.0.0.0:52020->52020/tcp
 iam-service       plantcare-iam:test                                                             Up        0.0.0.0:5004->5004/tcp
 core-service      plantcare-core:test                                                            Up        0.0.0.0:5005->5005/tcp
-ai-service        ghcr.io/tanhluu/ai-service:test_cicd_ai-8c92a35cab9a918f81b04cf6c4e1168672ea8808   Up   0.0.0.0:5006->5006/tcp
+ai-service        ghcr.io/tanhluu/plantcare-ai:test_cicd_ai-498e9d7                          Up        0.0.0.0:5006->5006/tcp
 ```
 
-## 8. Kiểm Tra Logs
+## 8. Kiem Tra Logs
 
 ```bash
 docker logs -f gateway-service
@@ -105,16 +106,16 @@ docker logs -f core-service
 docker logs -f ai-service
 ```
 
-## 9. Dừng và Xóa Tất Cả
+## 9. Dung va Xoa Tat Ca
 
 ```bash
-# Dừng containers
+# Dung containers
 docker stop gateway-service iam-service core-service ai-service
 
-# Xóa containers
+# Xoa containers
 docker rm gateway-service iam-service core-service ai-service
 
-# Xóa network (chỉ khi không còn service nào dùng)
+# Xoa network (chi khi khong con service nao dung)
 docker network rm plantcare-network
 ```
 
@@ -125,13 +126,13 @@ docker network rm plantcare-network
 | Gateway | 52020          | 52020     |
 | IAM     | 5004           | 5004      |
 | Core    | 5005           | 5005      |
-| AI      | 8080 (internal) / 5006 (host) | 5006 |
+| AI      | 5006           | 5006      |
 
 ## 11. Test API
 
-Truy cập Gateway: `http://localhost:52020`
+Truy cap Gateway: `http://localhost:52020`
 
-Ví dụ login:
+Vi du login:
 
 ```bash
 curl -X POST http://localhost:52020/api/auth/login \
@@ -139,26 +140,26 @@ curl -X POST http://localhost:52020/api/auth/login \
   -d '{"email":"test@example.com","password":"password123"}'
 ```
 
-## 12. Reset Hoàn Toàn
+## 12. Reset Hoan Toan
 
 ```bash
-# Dừng và xóa tất cả containers
+# Dung va xoa tat ca containers
 docker stop $(docker ps -aq) 2>/dev/null
 docker rm $(docker ps -aq) 2>/dev/null
 
-# Xóa network
+# Xoa network
 docker network rm plantcare-network 2>/dev/null
 
-# Tạo lại network
+# Tao lai network
 docker network create plantcare-network
 
-# Pull lại image mới nhất từ GHCR
+# Pull lai image moi nhat tu GHCR
 docker pull ghcr.io/tanhluu/plantcare-gateway:test_cicd_gateway-980afa2
-docker pull ghcr.io/tanhluu/ai-service:test_cicd_ai-8c92a35cab9a918f81b04cf6c4e1168672ea8808
+docker pull ghcr.io/tanhluu/plantcare-ai:test_cicd_ai-498e9d7
 
-# Build lại image local cho IAM và Core (nếu cần)
+# Build lai image local cho IAM va Core (neu can)
 docker build -t plantcare-iam:test -f IAM_Service/Dockerfile --build-arg GH_TOKEN=YOUR_GITHUB_TOKEN .
 docker build -t plantcare-core:test -f Core_Service/Dockerfile --build-arg GH_TOKEN=YOUR_GITHUB_TOKEN .
 
-# Chạy lại các lệnh docker run ở section 6
+# Chay lai cac lenh docker run o section 6
 ```
