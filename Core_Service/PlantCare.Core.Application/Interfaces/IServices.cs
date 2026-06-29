@@ -44,8 +44,8 @@ public interface ICareService
     Task<IEnumerable<CareLogDto>> GetPlantCareLogsAsync(long plantId);
     Task<CareLogDto> LogCareActionAsync(long plantId, CreateCareLogRequest request);
     Task RecordSymptomAsync(long plantId, RecordSymptomRequest request);
-    Task<PlantSymptomDto> UpdatePlantSymptomAsync(long plantId, int symptomRecordId, RecordSymptomRequest request);
-    Task DeletePlantSymptomAsync(long plantId, int symptomRecordId);
+    Task<PlantSymptomDto> UpdatePlantSymptomAsync(long plantId, long symptomRecordId, RecordSymptomRequest request);
+    Task DeletePlantSymptomAsync(long plantId, long symptomRecordId);
     Task<IEnumerable<PlantSymptomDto>> GetPlantSymptomsAsync(long plantId);
     Task<IEnumerable<SymptomDto>> GetAllSymptomsAsync();
     Task<SymptomDto?> GetSymptomByIdAsync(int id);

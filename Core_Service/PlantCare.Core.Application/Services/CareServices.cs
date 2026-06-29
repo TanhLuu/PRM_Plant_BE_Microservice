@@ -173,7 +173,7 @@ public class CareService : ICareService
         await _unitOfWork.SaveChangesAsync();
     }
 
-    public async Task<PlantSymptomDto> UpdatePlantSymptomAsync(long plantId, int symptomRecordId, RecordSymptomRequest request)
+    public async Task<PlantSymptomDto> UpdatePlantSymptomAsync(long plantId, long symptomRecordId, RecordSymptomRequest request)
     {
         var plantSymptom = await _unitOfWork.PlantSymptoms.GetByIdAsync(symptomRecordId);
         if (plantSymptom == null)
@@ -204,7 +204,7 @@ public class CareService : ICareService
         };
     }
 
-    public async Task DeletePlantSymptomAsync(long plantId, int symptomRecordId)
+    public async Task DeletePlantSymptomAsync(long plantId, long symptomRecordId)
     {
         var plantSymptom = await _unitOfWork.PlantSymptoms.GetByIdAsync(symptomRecordId);
         if (plantSymptom == null)
