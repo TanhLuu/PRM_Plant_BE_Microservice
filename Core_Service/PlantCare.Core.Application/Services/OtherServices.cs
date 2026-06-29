@@ -1,3 +1,4 @@
+using System.Linq;
 using PlantCare.Core.Application.DTOs;
 using PlantCare.Core.Application.Interfaces;
 using PlantCare.Core.Domain.Entities;
@@ -8,17 +9,39 @@ namespace PlantCare.Core.Application.Services;
 public class ConsultationService : IConsultationService
 {
     private readonly IUnitOfWork _unitOfWork;
+    private readonly INotificationService _notificationService;
+    private readonly IIAMGrpcClient _iamGrpcClient;
 
-    public ConsultationService(IUnitOfWork unitOfWork)
+    public ConsultationService(IUnitOfWork unitOfWork, INotificationService notificationService, IIAMGrpcClient iamGrpcClient)
     {
         _unitOfWork = unitOfWork;
+        _notificationService = notificationService;
+        _iamGrpcClient = iamGrpcClient;
     }
 
     public async Task<ConsultationDto> CreateRequestAsync(long userId, CreateConsultationRequest request)
     {
+        // 1. Kiểm tra cây trồng hợp lệ và thuộc sở hữu của người dùng
+        var plant = await _unitOfWork.Plants.GetByIdAsync(request.PlantId);
+        if (plant == null || plant.UserId != userId)
+        {
+            throw new InvalidOperationException("Cây trồng không tồn tại hoặc không thuộc quyền sở hữu của bạn.");
+        }
+
+        // 2. Kiểm tra chuyên gia tư vấn hợp lệ nếu được chọn
+        if (request.ExpertId.HasValue)
+        {
+            var expert = await _iamGrpcClient.GetUserByIdAsync(request.ExpertId.Value);
+            if (expert == null || expert.Role != "Expert")
+            {
+                throw new InvalidOperationException("Chuyên gia tư vấn không tồn tại hoặc không hợp lệ.");
+            }
+        }
+
         var consultation = new ConsultationRequest
         {
             UserId = userId,
+            ExpertId = request.ExpertId,
             PlantId = request.PlantId,
             Subject = request.Subject,
             Description = request.Description,
@@ -30,25 +53,49 @@ public class ConsultationService : IConsultationService
         var created = await _unitOfWork.Consultations.AddAsync(consultation);
         await _unitOfWork.SaveChangesAsync();
 
-        return MapToDto(created);
+        return await MapToDtoAsync(created);
     }
 
     public async Task<IEnumerable<ConsultationDto>> GetUserRequestsAsync(long userId)
     {
         var consultations = await _unitOfWork.Consultations.GetByUserIdAsync(userId);
-        return consultations.Select(MapToDto);
+        var dtos = new List<ConsultationDto>();
+        foreach (var c in consultations)
+        {
+            dtos.Add(await MapToDtoAsync(c));
+        }
+        return dtos;
     }
 
     public async Task<ConsultationDto?> GetByIdAsync(long id)
     {
         var consultation = await _unitOfWork.Consultations.GetByIdAsync(id);
-        return consultation != null ? MapToDto(consultation) : null;
+        return consultation != null ? await MapToDtoAsync(consultation) : null;
     }
 
     public async Task<IEnumerable<ConsultationDto>> GetAllConsultationsAsync()
     {
         var consultations = await _unitOfWork.Consultations.GetAllAsync();
-        return consultations.Select(MapToDto);
+        var dtos = new List<ConsultationDto>();
+        foreach (var c in consultations)
+        {
+            dtos.Add(await MapToDtoAsync(c));
+        }
+        return dtos;
+    }
+
+    public async Task<IEnumerable<ConsultationDto>> GetExpertRequestsAsync(long expertId)
+    {
+        // Expert chỉ thấy đơn được gán cho mình
+        var allConsultations = await _unitOfWork.Consultations.GetAllAsync();
+        var filtered = allConsultations.Where(c => c.ExpertId == expertId);
+        
+        var dtos = new List<ConsultationDto>();
+        foreach (var c in filtered)
+        {
+            dtos.Add(await MapToDtoAsync(c));
+        }
+        return dtos;
     }
 
     public async Task<ConsultationDto> AcceptRequestAsync(long expertId, long requestId)
@@ -65,7 +112,27 @@ public class ConsultationService : IConsultationService
         await _unitOfWork.Consultations.UpdateAsync(consultation);
         await _unitOfWork.SaveChangesAsync();
 
-        return MapToDto(consultation);
+        // Notification is non-critical — do not propagate notification failures
+        try
+        {
+            await _notificationService.CreateAsync(new CreateNotificationRequest
+            {
+                UserId = consultation.UserId,
+                SenderId = expertId,
+                Title = "Yêu cầu tư vấn đã được chấp nhận",
+                Message = "Chuyên gia đã chấp nhận yêu cầu tư vấn của bạn. Bạn có thể bắt đầu trò chuyện.",
+                NotificationType = NotificationType.ExpertAdvice,
+                Link = $"/consultations/{consultation.Id}",
+                RelatedEntityType = "Consultation",
+                RelatedEntityId = consultation.Id
+            });
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[AcceptRequest] Failed to send notification for consultation {requestId}: {ex.Message}");
+        }
+
+        return await MapToDtoAsync(consultation);
     }
 
     public async Task<ConsultationDto> CompleteRequestAsync(long expertId, long requestId, ExpertConsultationResponse response)
@@ -77,16 +144,64 @@ public class ConsultationService : IConsultationService
         if (consultation.ExpertId != expertId)
             throw new UnauthorizedAccessException("You are not assigned to this consultation");
 
+        if (!Enum.TryParse<ConsultationStatus>(response.Status, true, out var parsedStatus))
+            throw new InvalidOperationException("Trạng thái không hợp lệ.");
+
+        // Chuyên gia chỉ được phép Hoàn thành hoặc Từ chối
+        if (parsedStatus != ConsultationStatus.Completed && parsedStatus != ConsultationStatus.Rejected)
+            throw new InvalidOperationException("Chuyên gia chỉ được phép đặt trạng thái Completed hoặc Rejected.");
+
+        // Kiểm tra xem đã nhắn tin trao đổi chưa
+        var messages = await _unitOfWork.ChatMessages.GetByConsultationIdAsync(requestId, 1, 1);
+        bool hasMessages = messages != null && messages.Any();
+
+        if (parsedStatus == ConsultationStatus.Completed && !hasMessages)
+            throw new InvalidOperationException("Không thể hoàn thành yêu cầu tư vấn khi chưa có tin nhắn trao đổi.");
+
+        if (parsedStatus == ConsultationStatus.Rejected && hasMessages)
+            throw new InvalidOperationException("Không thể từ chối yêu cầu tư vấn sau khi đã nhắn tin.");
+
         consultation.ExpertNotes = response.ExpertNotes;
         consultation.Recommendations = response.Recommendations;
-        consultation.Status = response.Status;
-        if (response.Status == ConsultationStatus.Completed)
+        consultation.Status = parsedStatus;
+
+        // Set resolved timestamp for both Completed and Rejected
+        if (parsedStatus == ConsultationStatus.Completed || parsedStatus == ConsultationStatus.Rejected)
             consultation.ResolvedAt = DateTime.UtcNow;
 
         await _unitOfWork.Consultations.UpdateAsync(consultation);
         await _unitOfWork.SaveChangesAsync();
 
-        return MapToDto(consultation);
+        // Notification is non-critical — do not let a notification failure
+        // roll back the consultation status change.
+        try
+        {
+            var title = parsedStatus == ConsultationStatus.Completed
+                ? "Tư vấn đã hoàn thành"
+                : "Yêu cầu tư vấn đã bị từ chối";
+            var message = parsedStatus == ConsultationStatus.Completed
+                ? "Chuyên gia đã hoàn thành tư vấn cho bạn. Xem chi tiết để biết thêm."
+                : "Rất tiếc, chuyên gia đã từ chối yêu cầu tư vấn của bạn.";
+
+            await _notificationService.CreateAsync(new CreateNotificationRequest
+            {
+                UserId = consultation.UserId,
+                SenderId = expertId,
+                Title = title,
+                Message = message,
+                NotificationType = NotificationType.ConsultationResponse,
+                Link = $"/consultations/{consultation.Id}",
+                RelatedEntityType = "Consultation",
+                RelatedEntityId = consultation.Id
+            });
+        }
+        catch (Exception ex)
+        {
+            // Log but do not propagate — consultation is already saved
+            Console.Error.WriteLine($"[CompleteRequest] Failed to send notification for consultation {requestId}: {ex.Message}");
+        }
+
+        return await MapToDtoAsync(consultation);
     }
 
     public async Task<int> GetPendingCountAsync()
@@ -94,17 +209,17 @@ public class ConsultationService : IConsultationService
         return await _unitOfWork.Consultations.GetPendingCountAsync();
     }
 
-    private static ConsultationDto MapToDto(ConsultationRequest request)
+    private async Task<ConsultationDto> MapToDtoAsync(ConsultationRequest request)
     {
-        return new ConsultationDto
+        var dto = new ConsultationDto
         {
             Id = request.Id,
             UserId = request.UserId,
-            UserName = null, // Will be fetched from IAM service
+            UserName = "Người dùng",
             ExpertId = request.ExpertId,
-            ExpertName = null, // Will be fetched from IAM service
+            ExpertName = null,
             PlantId = request.PlantId,
-            PlantName = null, // Will be fetched from plant data
+            PlantName = "Cây cảnh",
             Subject = request.Subject,
             Description = request.Description,
             ExpertNotes = request.ExpertNotes,
@@ -114,16 +229,64 @@ public class ConsultationService : IConsultationService
             ResolvedAt = request.ResolvedAt,
             CreatedAt = request.CreatedAt
         };
+
+        try
+        {
+            var plant = await _unitOfWork.Plants.GetByIdAsync(request.PlantId);
+            if (plant != null)
+            {
+                dto.PlantName = plant.PlantName;
+            }
+        }
+        catch { }
+
+        try
+        {
+            var user = await _iamGrpcClient.GetUserByIdAsync(request.UserId);
+            if (user != null)
+            {
+                dto.UserName = user.FullName;
+            }
+        }
+        catch { }
+
+        if (request.ExpertId.HasValue)
+        {
+            try
+            {
+                var expert = await _iamGrpcClient.GetUserByIdAsync(request.ExpertId.Value);
+                if (expert != null)
+                {
+                    dto.ExpertName = expert.FullName;
+                }
+            }
+            catch { }
+        }
+
+        try
+        {
+            var rating = await _unitOfWork.ExpertRatings.GetByConsultationRequestIdAsync(request.Id);
+            if (rating != null)
+            {
+                dto.RatingScore = rating.RatingScore;
+                dto.RatingComment = rating.Comment;
+            }
+        }
+        catch { }
+
+        return dto;
     }
 }
 
 public class NotificationService : INotificationService
 {
     private readonly IUnitOfWork _unitOfWork;
+    private readonly INotificationBroadcaster _broadcaster;
 
-    public NotificationService(IUnitOfWork unitOfWork)
+    public NotificationService(IUnitOfWork unitOfWork, INotificationBroadcaster broadcaster)
     {
         _unitOfWork = unitOfWork;
+        _broadcaster = broadcaster;
     }
 
     public async Task<IEnumerable<NotificationDto>> GetUserNotificationsAsync(long userId)
@@ -143,6 +306,33 @@ public class NotificationService : INotificationService
         return await _unitOfWork.Notifications.GetUnreadCountAsync(userId);
     }
 
+    public async Task<NotificationDto> CreateAsync(CreateNotificationRequest request)
+    {
+        var notification = new Notification
+        {
+            UserId = request.UserId,
+            SenderId = request.SenderId,
+            Title = request.Title,
+            Message = request.Message,
+            NotificationType = request.NotificationType,
+            Link = request.Link,
+            RelatedEntityType = request.RelatedEntityType,
+            RelatedEntityId = request.RelatedEntityId,
+            IsRead = false,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        var created = await _unitOfWork.Notifications.AddAsync(notification);
+        await _unitOfWork.SaveChangesAsync();
+
+        var dto = MapToDto(created);
+
+        // Push real-time notification to the user
+        await _broadcaster.BroadcastNotificationAsync(dto, request.UserId);
+
+        return dto;
+    }
+
     public async Task MarkAsReadAsync(long id)
     {
         await _unitOfWork.Notifications.MarkAsReadAsync(id);
@@ -155,17 +345,41 @@ public class NotificationService : INotificationService
         await _unitOfWork.SaveChangesAsync();
     }
 
+    public async Task DeleteAsync(long userId, long id)
+    {
+        var notif = await _unitOfWork.Notifications.GetByIdAsync(id);
+        if (notif == null)
+            throw new InvalidOperationException("Notification not found");
+
+        if (notif.UserId != userId)
+            throw new UnauthorizedAccessException("You are not allowed to delete this notification");
+
+        await _unitOfWork.Notifications.DeleteAsync(id);
+        await _unitOfWork.SaveChangesAsync();
+    }
+
+    public async Task DeleteAllAsync(long userId)
+    {
+        await _unitOfWork.Notifications.DeleteAllAsync(userId);
+        await _unitOfWork.SaveChangesAsync();
+    }
+
     private static NotificationDto MapToDto(Notification notification)
     {
         return new NotificationDto
         {
             Id = notification.Id,
             UserId = notification.UserId,
+            SenderId = notification.SenderId,
             Title = notification.Title,
             Message = notification.Message,
             NotificationType = notification.NotificationType?.ToString(),
+            Link = notification.Link,
             IsRead = notification.IsRead,
-            CreatedAt = notification.CreatedAt
+            CreatedAt = notification.CreatedAt,
+            ReadAt = notification.ReadAt,
+            RelatedEntityType = notification.RelatedEntityType,
+            RelatedEntityId = notification.RelatedEntityId
         };
     }
 }

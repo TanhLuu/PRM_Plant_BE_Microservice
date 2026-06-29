@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using PlantCare.Core.Api.Extensions;
 using PlantCare.Core.Api.gRPC;
+using PlantCare.Core.Api.Hubs;
 using PlantCare.Core.Api.Services;
 using PlantCare.Shared.Contracts.Protos.Core;
 using System.Text;
@@ -16,6 +17,7 @@ builder.Services.AddControllers()
     {
         options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
         options.JsonSerializerOptions.DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull;
+        options.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
     });
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
@@ -55,13 +57,13 @@ builder.Services.AddGrpc();
     builder.WebHost.ConfigureKestrel(options =>
     {
         // HTTP/1.1 only for REST endpoints (Swagger, etc.)
-        options.ListenLocalhost(5005, listenOptions =>
+        options.ListenAnyIP(5005, listenOptions =>
         {
             listenOptions.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1;
         });
 
         // HTTP/2 only for gRPC services
-        options.ListenLocalhost(5007, listenOptions =>
+        options.ListenAnyIP(5007, listenOptions =>
         {
             listenOptions.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http2;
         });
@@ -89,6 +91,22 @@ builder.Services.AddAuthentication(options =>
         ValidAudience = jwtAudience,
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
     };
+
+    options.Events = new JwtBearerEvents
+    {
+        OnMessageReceived = context =>
+        {
+            var accessToken = context.Request.Query["access_token"];
+            var path = context.HttpContext.Request.Path;
+            if (!string.IsNullOrEmpty(accessToken) &&
+                (path.StartsWithSegments("/hubs/chat") ||
+                 path.StartsWithSegments("/hubs/notification")))
+            {
+                context.Token = accessToken;
+            }
+            return Task.CompletedTask;
+        }
+    };
 });
 
 // Core Services
@@ -115,6 +133,10 @@ app.MapControllers();
 app.MapGrpcService<CoreGrpcServiceImpl>();
 app.MapGrpcService<PlantGrpcService>();
 
+// SignalR Hub endpoints
+app.MapHub<ChatHub>("/hubs/chat");
+app.MapHub<NotificationHub>("/hubs/notification");
+
 using (var scope = app.Services.CreateScope())
 {
     await using (var db = scope.ServiceProvider.GetRequiredService<PlantCare.Core.Infrastructure.Data.CoreDbContext>())
@@ -140,6 +162,11 @@ using (var scope = app.Services.CreateScope())
 
         try { await db.Database.ExecuteSqlRawAsync(@"CREATE SCHEMA IF NOT EXISTS core;"); } catch { }
         try { await db.Database.ExecuteSqlRawAsync(db.Database.GenerateCreateScript()); } catch { }
+        try { await db.Database.ExecuteSqlRawAsync(@"ALTER TABLE core.""Notifications"" ADD COLUMN IF NOT EXISTS ""Link"" text;"); } catch { }
+        try { await db.Database.ExecuteSqlRawAsync(@"ALTER TABLE core.""Notifications"" ADD COLUMN IF NOT EXISTS ""RelatedEntityType"" text;"); } catch { }
+        try { await db.Database.ExecuteSqlRawAsync(@"ALTER TABLE core.""Notifications"" ADD COLUMN IF NOT EXISTS ""RelatedEntityId"" bigint;"); } catch { }
+        try { await db.Database.ExecuteSqlRawAsync(@"ALTER TABLE core.""Notifications"" ADD COLUMN IF NOT EXISTS ""NotificationType"" integer;"); } catch { }
+        try { await db.Database.ExecuteSqlRawAsync(@"ALTER TABLE core.""Notifications"" ADD COLUMN IF NOT EXISTS ""ReadAt"" timestamp with time zone;"); } catch { }
     }
 }
 
