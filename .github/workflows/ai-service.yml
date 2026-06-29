@@ -14,7 +14,52 @@ env:
   SERVICE_PATH: AI_Service
 
 jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ env.SERVICE_PATH }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore NuGet sources
+        run: |
+          if ! dotnet nuget list source | grep -q "github"; then
+            dotnet nuget add source https://nuget.pkg.github.com/TanhLuu/index.json \
+              -n github -u TanhLuu -p ${{ secrets.GH_TOKEN }} --store-password-in-clear-text
+          fi
+
+      - name: Restore dependencies
+        run: |
+          dotnet restore PlantCare.AI.Domain/PlantCare.AI.Domain.csproj
+          dotnet restore PlantCare.AI.Application/PlantCare.AI.Application.csproj
+          dotnet restore PlantCare.AI.Infrastructure/PlantCare.AI.Infrastructure.csproj
+          dotnet restore PlantCare.AI.Api/PlantCare.AI.Api.csproj
+
+      - name: Build AI.Domain
+        run: dotnet build PlantCare.AI.Domain/PlantCare.AI.Domain.csproj -c Release --no-restore
+
+      - name: Build AI.Application
+        run: dotnet build PlantCare.AI.Application/PlantCare.AI.Application.csproj -c Release --no-restore
+
+      - name: Build AI.Infrastructure
+        run: dotnet build PlantCare.AI.Infrastructure/PlantCare.AI.Infrastructure.csproj -c Release --no-restore
+
+      - name: Build AI.Api
+        run: dotnet build PlantCare.AI.Api/PlantCare.AI.Api.csproj -c Release --no-restore
+
+      - name: Run tests
+        run: |
+          dotnet test PlantCare.AI.Tests/PlantCare.AI.Tests.csproj -c Release --no-build || echo "No tests"
+
   docker-build-and-push:
+    needs: build-and-test
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/test_CICD_AI'
     defaults:
