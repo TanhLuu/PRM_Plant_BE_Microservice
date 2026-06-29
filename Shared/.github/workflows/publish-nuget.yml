@@ -3,7 +3,8 @@ name: Publish NuGet Packages
 on:
   push:
     branches:
-      - main , test_CICD_AI 
+      - main
+      - test_CICD_AI
     paths:
       - 'PlantCare.Shared.Domain/**'
       - 'PlantCare.Shared.Common/**'
