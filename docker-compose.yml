@@ -1,6 +1,6 @@
 services:
   gateway:
-    build: ./Gateway_Service
+    build: ./Gateway_Service/Dockerfile
     container_name: gateway-service
     ports:
       - "52020:52020"
