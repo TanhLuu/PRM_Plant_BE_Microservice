@@ -27,7 +27,10 @@ COPY ["Core_Service/PlantCare.Core.Application/PlantCare.Core.Application.csproj
 COPY ["Core_Service/PlantCare.Core.Domain/PlantCare.Core.Domain.csproj", "Core_Service/PlantCare.Core.Domain/"]
 COPY ["Core_Service/PlantCare.Core.Infrastructure/PlantCare.Core.Infrastructure.csproj", "Core_Service/PlantCare.Core.Infrastructure/"]
 RUN dotnet restore "Core_Service/PlantCare.Core.Api/PlantCare.Core.Api.csproj"
-COPY . .
+COPY Core_Service/PlantCare.Core.Api/ Core_Service/PlantCare.Core.Api/
+COPY Core_Service/PlantCare.Core.Application/ Core_Service/PlantCare.Core.Application/
+COPY Core_Service/PlantCare.Core.Domain/ Core_Service/PlantCare.Core.Domain/
+COPY Core_Service/PlantCare.Core.Infrastructure/ Core_Service/PlantCare.Core.Infrastructure/
 WORKDIR "/src/Core_Service/PlantCare.Core.Api"
 RUN dotnet build "PlantCare.Core.Api.csproj" -c Release -o /app/build
 
