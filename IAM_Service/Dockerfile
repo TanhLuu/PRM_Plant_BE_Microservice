@@ -25,8 +25,12 @@ RUN echo '<?xml version="1.0" encoding="utf-8"?>\
 COPY ["IAM_Service/PlantCare.IAM.Api/PlantCare.IAM.Api.csproj", "IAM_Service/PlantCare.IAM.Api/"]
 COPY ["IAM_Service/PlantCare.IAM.Application/PlantCare.IAM.Application.csproj", "IAM_Service/PlantCare.IAM.Application/"]
 COPY ["IAM_Service/PlantCare.IAM.Domain/PlantCare.IAM.Domain.csproj", "IAM_Service/PlantCare.IAM.Domain/"]
+COPY ["IAM_Service/PlantCare.IAM.Infrastructure/PlantCare.IAM.Infrastructure.csproj", "IAM_Service/PlantCare.IAM.Infrastructure/"]
 RUN dotnet restore "IAM_Service/PlantCare.IAM.Api/PlantCare.IAM.Api.csproj"
-COPY . .
+COPY IAM_Service/PlantCare.IAM.Api/ IAM_Service/PlantCare.IAM.Api/
+COPY IAM_Service/PlantCare.IAM.Application/ IAM_Service/PlantCare.IAM.Application/
+COPY IAM_Service/PlantCare.IAM.Domain/ IAM_Service/PlantCare.IAM.Domain/
+COPY IAM_Service/PlantCare.IAM.Infrastructure/ IAM_Service/PlantCare.IAM.Infrastructure/
 WORKDIR "/src/IAM_Service/PlantCare.IAM.Api"
 RUN dotnet build "PlantCare.IAM.Api.csproj" -c Release -o /app/build
 
