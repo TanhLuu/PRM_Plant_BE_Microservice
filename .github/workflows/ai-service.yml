@@ -3,6 +3,7 @@ name: CI/CD AI Service
 on:
   push:
     branches:
+      - dev
       - test_CICD_AI
     paths:
       - 'AI_Service/**'

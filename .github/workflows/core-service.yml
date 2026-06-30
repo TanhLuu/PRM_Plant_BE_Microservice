@@ -3,12 +3,14 @@ name: CI/CD Core Service
 on:
   push:
     branches:
+      - dev
       - test_CICD_Core
     paths:
       - 'Core_Service/**'
       - '.github/workflows/core-service.yml'
   pull_request:
     branches:
+      - dev
       - test_CICD_Core
     paths:
       - 'Core_Service/**'
