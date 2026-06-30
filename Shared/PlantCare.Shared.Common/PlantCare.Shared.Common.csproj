@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <PackageId>PlantCare.Shared.Common</PackageId>
-    <Version>1.0.0</Version>
+    <Version>1.0.0-preview.18</Version>
     <Authors>PlantCare Team</Authors>
     <Company>PlantCare</Company>
     <Description>Shared common utilities, helpers, and API response models</Description>

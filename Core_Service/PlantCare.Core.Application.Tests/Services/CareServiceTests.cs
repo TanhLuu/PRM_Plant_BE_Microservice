@@ -4,6 +4,7 @@ using PlantCare.Core.Application.DTOs;
 using PlantCare.Core.Application.Interfaces;
 using PlantCare.Core.Application.Services;
 using PlantCare.Core.Domain.Entities;
+using PlantCare.Core.Domain.Interfaces;
 using PlantCare.Shared.Domain.Enums;
 using Xunit;
 
@@ -28,16 +29,16 @@ public class CareServiceTests
         _sut = new CareService(_unitOfWorkMock.Object);
     }
 
-    #region RecordCareActionAsync Tests
+    #region LogCareActionAsync Tests
 
     [Fact]
-    public async Task RecordCareActionAsync_CreatesCareLog_ForWatering()
+    public async Task LogCareActionAsync_CreatesCareLog_ForWatering()
     {
         // Arrange
         var plant = CreateTestPlant(1, "My Plant", 1);
-        var request = new RecordCareLogRequest
+        var request = new CreateCareLogRequest
         {
-            CareType = CareType.Watering,
+            ActionType = CareActionType.Watering,
             Notes = "Watered thoroughly"
         };
 
@@ -47,86 +48,64 @@ public class CareServiceTests
             .ReturnsAsync((CareLog c) => c);
 
         // Act
-        var result = await _sut.RecordCareActionAsync(1, 1, request);
+        var result = await _sut.LogCareActionAsync(1, request);
 
         // Assert
         result.Should().NotBeNull();
-        result.CareType.Should().Be(CareType.Watering);
+        result.ActionType.Should().Be(CareActionType.Watering.ToString());
         result.Notes.Should().Be("Watered thoroughly");
     }
 
     [Fact]
-    public async Task RecordCareActionAsync_ThrowsException_WhenPlantNotFound()
+    public async Task LogCareActionAsync_ThrowsException_WhenPlantNotFound()
     {
         // Arrange
-        var request = new RecordCareLogRequest
+        var request = new CreateCareLogRequest
         {
-            CareType = CareType.Watering
+            ActionType = CareActionType.Watering
         };
 
         _plantRepoMock.Setup(r => r.GetByIdAsync(999)).ReturnsAsync((Plant?)null);
 
         // Act & Assert
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _sut.RecordCareActionAsync(999, 1, request));
+            () => _sut.LogCareActionAsync(999, request));
     }
 
     #endregion
 
-    #region GetCareHistoryAsync Tests
+    #region GetPlantCareLogsAsync Tests
 
     [Fact]
-    public async Task GetCareHistoryAsync_ReturnsCareLogs_ForPlant()
+    public async Task GetPlantCareLogsAsync_ReturnsCareLogs_ForPlant()
     {
         // Arrange
         var careLogs = new List<CareLog>
         {
-            CreateTestCareLog(1, 1, CareType.Watering),
-            CreateTestCareLog(2, 1, CareType.Fertilizing)
+            CreateTestCareLog(1, 1, CareActionType.Watering),
+            CreateTestCareLog(2, 1, CareActionType.Fertilizing)
         };
 
         _careLogRepoMock.Setup(r => r.GetByPlantIdAsync(1)).ReturnsAsync(careLogs);
 
         // Act
-        var result = await _sut.GetCareHistoryAsync(1);
+        var result = await _sut.GetPlantCareLogsAsync(1);
 
         // Assert
         result.Should().HaveCount(2);
     }
 
     [Fact]
-    public async Task GetCareHistoryAsync_ReturnsEmpty_WhenNoLogs()
+    public async Task GetPlantCareLogsAsync_ReturnsEmpty_WhenNoLogs()
     {
         // Arrange
         _careLogRepoMock.Setup(r => r.GetByPlantIdAsync(1)).ReturnsAsync(new List<CareLog>());
 
         // Act
-        var result = await _sut.GetCareHistoryAsync(1);
+        var result = await _sut.GetPlantCareLogsAsync(1);
 
         // Assert
         result.Should().BeEmpty();
-    }
-
-    #endregion
-
-    #region GetRecentCareLogsAsync Tests
-
-    [Fact]
-    public async Task GetRecentCareLogsAsync_ReturnsLogsWithinDays()
-    {
-        // Arrange
-        var careLogs = new List<CareLog>
-        {
-            CreateTestCareLog(1, 1, CareType.Watering)
-        };
-
-        _careLogRepoMock.Setup(r => r.GetRecentByPlantIdAsync(1, 7)).ReturnsAsync(careLogs);
-
-        // Act
-        var result = await _sut.GetRecentCareLogsAsync(1, 7);
-
-        // Assert
-        result.Should().HaveCount(1);
     }
 
     #endregion
@@ -142,21 +121,19 @@ public class CareServiceTests
             UserId = userId,
             SpeciesId = 1,
             Location = "Test Location",
-            CurrentHealthScore = 85,
             IsDeleted = false,
             CreatedAt = DateTime.UtcNow
         };
     }
 
-    private static CareLog CreateTestCareLog(long id, long plantId, CareType careType)
+    private static CareLog CreateTestCareLog(long id, long plantId, CareActionType actionType)
     {
         return new CareLog
         {
             Id = id,
             PlantId = plantId,
-            CareType = careType,
-            PerformedAt = DateTime.UtcNow,
-            PerformedByUserId = 1,
+            ActionType = actionType,
+            ActionDate = DateTime.UtcNow,
             Notes = "Test care log",
             CreatedAt = DateTime.UtcNow
         };

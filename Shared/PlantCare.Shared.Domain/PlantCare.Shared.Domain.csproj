@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <PackageId>PlantCare.Shared.Domain</PackageId>
-    <Version>1.0.0</Version>
+    <Version>1.0.0-preview.18</Version>
     <Authors>PlantCare Team</Authors>
     <Company>PlantCare</Company>
     <Description>Shared domain entities, base classes, and enums for PlantCare microservices</Description>

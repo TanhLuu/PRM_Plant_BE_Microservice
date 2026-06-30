@@ -410,7 +410,6 @@ public class DashboardService : IDashboardService
         return new DashboardStatsDto
         {
             TotalPlants = plants.Count,
-            HealthyPlants = plants.Count(p => p.CurrentHealthScore >= 70),
             PlantsNeedingWater = plants.Count(p => p.NextWateringAt.HasValue && p.NextWateringAt <= DateTime.UtcNow),
             TotalConsultations = consultations.Count,
             PendingConsultations = consultations.Count(c => c.Status == ConsultationStatus.Pending),

@@ -6,6 +6,8 @@ services:
       - "52020:52020"
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - plant-network
     restart: unless-stopped
@@ -17,6 +19,8 @@ services:
   iam-service:
     image: ghcr.io/tanhluu/iam-service:latest
     container_name: iam-service
+    environment:
+      - ASPNETCORE_URLS=http://+:5004
     networks:
       - plant-network
     restart: unless-stopped
@@ -24,6 +28,9 @@ services:
   core-service:
     image: ghcr.io/tanhluu/core-service:latest
     container_name: core-service
+    environment:
+      - ASPNETCORE_URLS=http://+:5005
+      - ConnectionStrings__DefaultConnection=Host=host.docker.internal;Database=plantcare_db;Username=postgres;Password=12345;Search Path=core,public
     networks:
       - plant-network
     restart: unless-stopped
@@ -31,6 +38,9 @@ services:
   ai-api:
     image: ghcr.io/tanhluu/ai-service:latest
     container_name: ai-api
+    environment:
+      - ASPNETCORE_URLS=http://+:5006
+      - ConnectionStrings__DefaultConnection=Host=host.docker.internal;Database=plantcare_db;Username=postgres;Password=12345;Search Path=ai,public
     networks:
       - plant-network
     restart: unless-stopped

@@ -4,6 +4,7 @@ using PlantCare.Core.Application.DTOs;
 using PlantCare.Core.Application.Interfaces;
 using PlantCare.Core.Application.Services;
 using PlantCare.Core.Domain.Entities;
+using PlantCare.Core.Domain.Interfaces;
 using PlantCare.Shared.Domain.Enums;
 using Xunit;
 
@@ -99,7 +100,7 @@ public class PlantServiceTests
     #region CreateAsync Tests
 
     [Fact]
-    public async Task CreateAsync_CreatesPlant_WithDefaultHealthScore()
+    public async Task CreateAsync_CreatesPlant()
     {
         // Arrange
         var request = new CreatePlantRequest
@@ -121,8 +122,6 @@ public class PlantServiceTests
         // Assert
         result.Should().NotBeNull();
         result.PlantName.Should().Be("New Plant");
-        result.CurrentHealthScore.Should().Be(100);
-        capturedPlant!.CurrentHealthScore.Should().Be(100);
     }
 
     [Fact]
@@ -171,7 +170,6 @@ public class PlantServiceTests
             SpeciesId = 1,
             Location = "Test Location",
             AcquiredDate = DateTime.UtcNow.AddDays(-30),
-            CurrentHealthScore = 85,
             IsDeleted = false,
             CreatedAt = DateTime.UtcNow.AddDays(-30)
         };

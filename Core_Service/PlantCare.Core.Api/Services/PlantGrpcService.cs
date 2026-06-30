@@ -43,7 +43,6 @@ public class PlantGrpcService : PlantService.PlantServiceBase
                     PlantName = plant.PlantName,
                     Location = plant.Location ?? "",
                     AcquiredDate = plant.AcquiredDate?.ToString("O") ?? "",
-                    CurrentHealthScore = plant.CurrentHealthScore ?? 0,
                     LastWateredAt = plant.LastWateredAt?.ToString("O") ?? "",
                     LastFertilizedAt = plant.LastFertilizedAt?.ToString("O") ?? "",
                     NextWateringAt = plant.NextWateringAt?.ToString("O") ?? "",

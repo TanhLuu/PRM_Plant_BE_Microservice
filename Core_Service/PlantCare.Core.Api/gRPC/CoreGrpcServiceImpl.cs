@@ -33,7 +33,6 @@ public class CoreGrpcServiceImpl : CoreGrpcService.CoreGrpcServiceBase
             PlantName = plant.PlantName,
             Location = plant.Location ?? "",
             AcquiredDateTicks = plant.AcquiredDate?.Ticks ?? 0,
-            CurrentHealthScore = plant.CurrentHealthScore ?? 0,
             LastWateredAtTicks = plant.LastWateredAt?.Ticks ?? 0,
             LastFertilizedAtTicks = plant.LastFertilizedAt?.Ticks ?? 0,
             NextWateringAtTicks = plant.NextWateringAt?.Ticks ?? 0,
@@ -58,7 +57,6 @@ public class CoreGrpcServiceImpl : CoreGrpcService.CoreGrpcServiceBase
                 PlantName = plant.PlantName,
                 Location = plant.Location ?? "",
                 AcquiredDateTicks = plant.AcquiredDate?.Ticks ?? 0,
-                CurrentHealthScore = plant.CurrentHealthScore ?? 0,
                 LastWateredAtTicks = plant.LastWateredAt?.Ticks ?? 0,
                 LastFertilizedAtTicks = plant.LastFertilizedAt?.Ticks ?? 0,
                 NextWateringAtTicks = plant.NextWateringAt?.Ticks ?? 0,
@@ -78,7 +76,6 @@ public class CoreGrpcServiceImpl : CoreGrpcService.CoreGrpcServiceBase
         return new PlantCountResponse
         {
             TotalPlants = plantsList.Count,
-            HealthyPlants = plantsList.Count(p => (p.CurrentHealthScore ?? 0) >= 70),
             PlantsNeedingWater = plantsList.Count(p => p.NextWateringAt.HasValue && p.NextWateringAt <= DateTime.UtcNow)
         };
     }

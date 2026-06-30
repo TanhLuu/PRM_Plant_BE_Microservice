@@ -3,16 +3,16 @@ FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
 
 # Copy project file and restore dependencies
-COPY PlantCare.Gateway.Api/PlantCare.Gateway.Api.csproj PlantCare.Gateway.Api/
-COPY PlantCare.Gateway.Infrastructure/PlantCare.Gateway.Infrastructure.csproj PlantCare.Gateway.Infrastructure/
+COPY Gateway_Service/PlantCare.Gateway.Api/PlantCare.Gateway.Api.csproj Gateway_Service/PlantCare.Gateway.Api/
+COPY Gateway_Service/PlantCare.Gateway.Infrastructure/PlantCare.Gateway.Infrastructure.csproj Gateway_Service/PlantCare.Gateway.Infrastructure/
 
-RUN dotnet restore PlantCare.Gateway.Api/PlantCare.Gateway.Api.csproj
+RUN dotnet restore Gateway_Service/PlantCare.Gateway.Api/PlantCare.Gateway.Api.csproj
 
 # Copy all source code
-COPY PlantCare.Gateway.Api/ PlantCare.Gateway.Api/
-COPY PlantCare.Gateway.Infrastructure/ PlantCare.Gateway.Infrastructure/
+COPY Gateway_Service/PlantCare.Gateway.Api/ Gateway_Service/PlantCare.Gateway.Api/
+COPY Gateway_Service/PlantCare.Gateway.Infrastructure/ Gateway_Service/PlantCare.Gateway.Infrastructure/
 
-WORKDIR /src/PlantCare.Gateway.Api
+WORKDIR /src/Gateway_Service/PlantCare.Gateway.Api
 RUN dotnet build PlantCare.Gateway.Api.csproj -c Release -o /app/build
 
 # Stage 2: Publish
@@ -34,6 +34,6 @@ EXPOSE 52020
 COPY --from=publish /app/publish .
 
 # Copy ocelot.json config
-COPY PlantCare.Gateway.Api/ocelot.json /app/ocelot.json
+COPY Gateway_Service/PlantCare.Gateway.Api/ocelot.json /app/ocelot.json
 
 ENTRYPOINT ["dotnet", "PlantCare.Gateway.Api.dll"]
