@@ -44,10 +44,10 @@ public interface ISymptomRepository
 public interface IPlantSymptomRepository
 {
     Task<IEnumerable<PlantSymptom>> GetByPlantIdAsync(long plantId);
-    Task<PlantSymptom?> GetByIdAsync(int id);
+    Task<PlantSymptom?> GetByIdAsync(long id);
     Task<PlantSymptom> AddAsync(PlantSymptom plantSymptom);
     Task UpdateAsync(PlantSymptom plantSymptom);
-    Task DeleteAsync(int id);
+    Task DeleteAsync(long id);
 }
 
 public interface IConsultationRepository

@@ -2,11 +2,8 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using PlantCare.AI.Api.Extensions;
-using System.Net;
 using System.Text;
 using System.Text.Json;
-
-AppContext.SetSwitch("System.Net.Http.SocketsHttpHandler.Http2UnencryptedSupport", true);
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -44,19 +41,6 @@ builder.Services.AddSwaggerGen(c =>
             },
             Array.Empty<string>()
         }
-    });
-});
-
-// gRPC Services
-builder.Services.AddGrpc();
-
-// Configure Kestrel for HTTP/2 without TLS (for gRPC)
-builder.WebHost.ConfigureKestrel(options =>
-{
-    // HTTP/1.1 for REST endpoints (Swagger, etc.)
-    options.ListenAnyIP(5006, listenOptions =>
-    {
-        listenOptions.Protocols = Microsoft.AspNetCore.Server.Kestrel.Core.HttpProtocols.Http1;
     });
 });
 

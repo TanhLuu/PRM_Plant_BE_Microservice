@@ -3,7 +3,6 @@ namespace PlantCare.Core.Application.DTOs;
 public class DashboardStatsDto
 {
     public int TotalPlants { get; set; }
-    public int HealthyPlants { get; set; }
     public int PlantsNeedingWater { get; set; }
     public int TotalConsultations { get; set; }
     public int PendingConsultations { get; set; }

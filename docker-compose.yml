@@ -1,22 +1,90 @@
 services:
   gateway:
-    build: ./Gateway_Service
-    container_name: gateway
+    build: ./Gateway_Service/Dockerfile
+    container_name: gateway-service
     ports:
       - "52020:52020"
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
     networks:
-      - plant-network
+      - plantcare-network
     restart: unless-stopped
 
-  ai-api:
-    build: ./AI_Service
-    container_name: ai-api
+  iam-service:
+    build:
+      context: .
+      dockerfile: ./IAM_Service/Dockerfile
+      args:
+        - GH_TOKEN=${GH_TOKEN}
+    container_name: iam-service
+    ports:
+      - "5004:5004"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=${DB_CONNECTION}
+    depends_on:
+      - db
     networks:
-      - plant-network
+      - plantcare-network
+    restart: unless-stopped
+
+  core-service:
+    build:
+      context: .
+      dockerfile: ./Core_Service/Dockerfile
+      args:
+        - GH_TOKEN=${GH_TOKEN}
+    container_name: core-service
+    ports:
+      - "5005:5005"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=${DB_CONNECTION}
+      - GrpcServices__IAM=http://iam-service:50011
+      - GrpcServices__AI=http://ai-service:5006
+    depends_on:
+      - db
+    networks:
+      - plantcare-network
+    restart: unless-stopped
+
+  ai-service:
+    build:
+      context: .
+      dockerfile: ./AI_Service/Dockerfile
+      args:
+        - GH_TOKEN=${GH_TOKEN}
+    container_name: ai-service
+    ports:
+      - "5006:5006"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=${DB_CONNECTION}
+    depends_on:
+      - db
+    networks:
+      - plantcare-network
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=plantcare
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./IAM_Service/init-db.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - plantcare-network
     restart: unless-stopped
 
 networks:
-  plant-network:
-    driver: bridge
+  plantcare-network:
+    name: plantcare-network
+    external: true
+
+volumes:
+  pgdata:

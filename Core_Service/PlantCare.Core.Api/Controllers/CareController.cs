@@ -62,7 +62,7 @@ public class CareController : ControllerBase
     }
 
     [HttpPut("{plantId}/symptoms/{symptomRecordId}")]
-    public async Task<ActionResult<ApiResponse<PlantSymptomDto>>> UpdatePlantSymptom(long plantId, int symptomRecordId, [FromBody] RecordSymptomRequest request)
+    public async Task<ActionResult<ApiResponse<PlantSymptomDto>>> UpdatePlantSymptom(long plantId, long symptomRecordId, [FromBody] RecordSymptomRequest request)
     {
         try
         {
@@ -76,7 +76,7 @@ public class CareController : ControllerBase
     }
 
     [HttpDelete("{plantId}/symptoms/{symptomRecordId}")]
-    public async Task<ActionResult> DeletePlantSymptom(long plantId, int symptomRecordId)
+    public async Task<ActionResult> DeletePlantSymptom(long plantId, long symptomRecordId)
     {
         try
         {

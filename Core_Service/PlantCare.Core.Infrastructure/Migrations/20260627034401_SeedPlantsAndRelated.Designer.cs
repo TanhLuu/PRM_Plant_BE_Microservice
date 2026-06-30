@@ -344,9 +344,6 @@ namespace PlantCare.Core.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<byte?>("CurrentHealthScore")
-                        .HasColumnType("smallint");
-
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -396,7 +393,6 @@ namespace PlantCare.Core.Infrastructure.Migrations
                             Id = 1L,
                             AcquiredDate = new DateTime(2024, 3, 15, 0, 0, 0, 0, DateTimeKind.Utc),
                             CreatedAt = new DateTime(2024, 3, 15, 0, 0, 0, 0, DateTimeKind.Utc),
-                            CurrentHealthScore = (byte)85,
                             ImageUrl = "https://example.com/plants/monstera1.jpg",
                             IsDeleted = false,
                             LastFertilizedAt = new DateTime(2026, 5, 10, 9, 0, 0, 0, DateTimeKind.Utc),
@@ -413,7 +409,6 @@ namespace PlantCare.Core.Infrastructure.Migrations
                             Id = 2L,
                             AcquiredDate = new DateTime(2024, 5, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             CreatedAt = new DateTime(2024, 5, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            CurrentHealthScore = (byte)92,
                             IsDeleted = false,
                             LastWateredAt = new DateTime(2026, 6, 15, 8, 0, 0, 0, DateTimeKind.Utc),
                             Location = "Phòng làm việc",
@@ -428,7 +423,6 @@ namespace PlantCare.Core.Infrastructure.Migrations
                             Id = 3L,
                             AcquiredDate = new DateTime(2024, 6, 10, 0, 0, 0, 0, DateTimeKind.Utc),
                             CreatedAt = new DateTime(2024, 6, 10, 0, 0, 0, 0, DateTimeKind.Utc),
-                            CurrentHealthScore = (byte)78,
                             ImageUrl = "https://example.com/plants/pothos1.jpg",
                             IsDeleted = false,
                             LastFertilizedAt = new DateTime(2026, 4, 20, 7, 30, 0, 0, DateTimeKind.Utc),
@@ -445,7 +439,6 @@ namespace PlantCare.Core.Infrastructure.Migrations
                             Id = 4L,
                             AcquiredDate = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            CurrentHealthScore = (byte)95,
                             IsDeleted = false,
                             LastFertilizedAt = new DateTime(2026, 5, 20, 10, 0, 0, 0, DateTimeKind.Utc),
                             LastWateredAt = new DateTime(2026, 6, 25, 10, 0, 0, 0, DateTimeKind.Utc),

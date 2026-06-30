@@ -3,12 +3,14 @@ name: CI/CD Gateway Service
 on:
   push:
     branches:
+      - dev
       - test_CICD_Gateway
     paths:
       - 'Gateway_Service/**'
       - '.github/workflows/gateway-service.yml'
   pull_request:
     branches:
+      - dev
       - test_CICD_Gateway
     paths:
       - 'Gateway_Service/**'
@@ -99,10 +101,10 @@ jobs:
             org.opencontainers.image.url=https://github.com/${{ github.repository }}
 
       - name: Build and push Docker image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v6
         with:
-          context: ${{ env.SERVICE_PATH }}
-          dockerfile: ${{ env.SERVICE_PATH }}/Dockerfile
+          context: .
+          file: ${{ env.SERVICE_PATH }}/Dockerfile
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
