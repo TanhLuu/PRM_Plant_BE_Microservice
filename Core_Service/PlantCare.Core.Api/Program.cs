@@ -171,3 +171,4 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.Run();
+// CI/CD Trigger
