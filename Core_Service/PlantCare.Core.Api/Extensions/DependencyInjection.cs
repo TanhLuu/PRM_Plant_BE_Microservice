@@ -32,6 +32,7 @@ public static class DependencyInjection
         services.AddSignalR(options =>
         {
             options.EnableDetailedErrors = true;
+            options.MaximumReceiveMessageSize = 1024 * 1024 * 10; // 10MB
         })
         .AddJsonProtocol(options =>
         {
