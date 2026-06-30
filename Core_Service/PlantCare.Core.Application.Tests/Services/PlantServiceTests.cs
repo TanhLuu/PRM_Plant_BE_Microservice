@@ -4,6 +4,7 @@ using PlantCare.Core.Application.DTOs;
 using PlantCare.Core.Application.Interfaces;
 using PlantCare.Core.Application.Services;
 using PlantCare.Core.Domain.Entities;
+using PlantCare.Core.Domain.Interfaces;
 using PlantCare.Shared.Domain.Enums;
 using Xunit;
 
