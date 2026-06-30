@@ -20,6 +20,12 @@ Cac image da duoc build va push san len GitHub Container Registry boi CI/CD. Co 
 # Gateway Service (tu branch test_CICD_Gateway)
 docker pull ghcr.io/tanhluu/plantcare-gateway:test_cicd_gateway-980afa2
 
+# IAM Service (tu branch test_CICD_IAM)
+docker pull ghcr.io/tanhluu/plantcare-iam:test_cicd_iam-5a297c4
+
+# Core Service (tu branch test_CICD_Core)
+docker pull ghcr.io/tanhluu/plantcare-core:test_cicd_core-0328f31
+
 # AI Service (tu branch test_CICD_AI) - image moi nhat
 docker pull ghcr.io/tanhluu/plantcare-ai:test_cicd_ai-bc4345d
 ```
@@ -57,15 +63,19 @@ docker network create plantcare-network
 > Luu y: `ConnectionStrings__DefaultConnection` tro ve `host.docker.internal` — Postgres local chay tren may host.
 
 ```bash
-# Chay IAM Service (build local)
+# Chay IAM Service (image GHCR - tag moi nhat)
 docker run -d --name iam-service --network plantcare-network -p 5004:5004 \
-  -e "ConnectionStrings__DefaultConnection=Host=host.docker.internal;Database=plantcare;Username=postgres;Password=12345" \
-  plantcare-iam:test
+  -e ASPNETCORE_ENVIRONMENT=Production \
+  -e "ASPNETCORE_URLS=http://+:5004" \
+  -e "ConnectionStrings__DefaultConnection=Host=host.docker.internal;Database=plantcare;Username=postgres;Password=12345;Search Path=iam,public" \
+  ghcr.io/tanhluu/plantcare-iam:test_cicd_iam-5a297c4
 
-# Chay Core Service (build local)
+# Chay Core Service (image GHCR - tag moi nhat)
 docker run -d --name core-service --network plantcare-network -p 5005:5005 \
-  -e "ConnectionStrings__DefaultConnection=Host=host.docker.internal;Database=plantcare;Username=postgres;Password=12345" \
-  plantcare-core:test
+  -e ASPNETCORE_ENVIRONMENT=Production \
+  -e "ASPNETCORE_URLS=http://+:5005" \
+  -e "ConnectionStrings__DefaultConnection=Host=host.docker.internal;Database=plantcare;Username=postgres;Password=12345;Search Path=core,public" \
+  ghcr.io/tanhluu/plantcare-core:test_cicd_core-0328f31
 
 # Chay AI Service (image GHCR - tag moi nhat, listen tren 5006)
 docker run -d --name ai-service --network plantcare-network -p 5006:5006 \
@@ -94,8 +104,8 @@ Ket qua mong doi:
 ```
 NAMES             IMAGE                                                                          STATUS    PORTS
 gateway-service   ghcr.io/tanhluu/plantcare-gateway:test_cicd_gateway-980afa2                    Up        0.0.0.0:52020->52020/tcp
-iam-service       plantcare-iam:test                                                             Up        0.0.0.0:5004->5004/tcp
-core-service      plantcare-core:test                                                            Up        0.0.0.0:5005->5005/tcp
+iam-service       ghcr.io/tanhluu/plantcare-iam:test_cicd_iam-5a297c4                            Up        0.0.0.0:5004->5004/tcp
+core-service      ghcr.io/tanhluu/plantcare-core:test_cicd_core-0328f31                          Up        0.0.0.0:5005->5005/tcp
 ai-service        ghcr.io/tanhluu/plantcare-ai:test_cicd_ai-bc4345d                             Up        0.0.0.0:5006->5006/tcp
 ```
 
@@ -157,6 +167,8 @@ docker network create plantcare-network
 
 # Pull lai image moi nhat tu GHCR
 docker pull ghcr.io/tanhluu/plantcare-gateway:test_cicd_gateway-980afa2
+docker pull ghcr.io/tanhluu/plantcare-iam:test_cicd_iam-5a297c4
+docker pull ghcr.io/tanhluu/plantcare-core:test_cicd_core-0328f31
 docker pull ghcr.io/tanhluu/plantcare-ai:test_cicd_ai-bc4345d
 
 # Build lai image local cho IAM va Core (neu can)
