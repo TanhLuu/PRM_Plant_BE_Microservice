@@ -74,7 +74,6 @@ public class GatewayService : IGatewayService
                 var body = await reader.ReadToEndAsync();
                 context.Request.Body.Position = 0;
 
-                Console.WriteLine($"[GATEWAY] Request body length: {body.Length}, content: {body}");
                 
                 if (!string.IsNullOrEmpty(body))
                 {

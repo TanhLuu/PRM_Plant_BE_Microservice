@@ -13,7 +13,9 @@ public static class DependencyInjection
     {
         // Database
         services.AddDbContext<AIDbContext>(options =>
-            options.UseNpgsql(configuration.GetConnectionString("DefaultConnection")));
+            options.UseNpgsql(
+                configuration.GetConnectionString("DefaultConnection"),
+                npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", AIDbContext.Schema)));
 
         // Unit of Work
         services.AddScoped<IUnitOfWork, UnitOfWork>();

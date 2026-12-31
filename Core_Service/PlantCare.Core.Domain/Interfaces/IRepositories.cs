@@ -55,6 +55,7 @@ public interface IConsultationRepository
     Task<ConsultationRequest?> GetByIdAsync(long id);
     Task<IEnumerable<ConsultationRequest>> GetByUserIdAsync(long userId);
     Task<IEnumerable<ConsultationRequest>> GetByExpertIdAsync(long expertId);
+    Task<bool> IsAssignedToPlantAsync(long expertId, long plantId);
     Task<IEnumerable<ConsultationRequest>> GetAllAsync();
     Task<IEnumerable<ConsultationRequest>> GetPendingAsync();
     Task<ConsultationRequest> AddAsync(ConsultationRequest request);
@@ -69,7 +70,8 @@ public interface INotificationRepository
     Task<IEnumerable<Notification>> GetUnreadByUserIdAsync(long userId);
     Task<int> GetUnreadCountAsync(long userId);
     Task<Notification> AddAsync(Notification notification);
-    Task MarkAsReadAsync(long id);
+    /// <summary>Returns false when the user has no such notification.</summary>
+    Task<bool> MarkAsReadAsync(long userId, long id);
     Task MarkAllAsReadAsync(long userId);
     Task DeleteAsync(long id);
     Task DeleteAllAsync(long userId);

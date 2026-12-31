@@ -1,3 +1,6 @@
+using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Authorization;
+using PlantCare.Shared.Web;
 using Microsoft.AspNetCore.Mvc;
 using PlantCare.AI.Application.Interfaces;
 using PlantCare.Shared.Common;
@@ -7,6 +10,7 @@ namespace PlantCare.AI.Api.Controllers;
 
 [ApiController]
 [Route("api/ai-assistant")]
+[Authorize]
 public class AIAssistantController : ControllerBase
 {
     private readonly IAIAssistantService _aiAssistantService;
@@ -19,52 +23,27 @@ public class AIAssistantController : ControllerBase
     [HttpPost("chat")]
     public async Task<ActionResult<ApiResponse<EnhancedChatResponse>>> Chat([FromBody] ChatRequest request)
     {
-        var userId = GetCurrentUserId();
-        if (userId == null)
-            return Unauthorized();
+        var response = await _aiAssistantService.GetChatResponseAsync(User.GetUserId(), request.Message);
 
-        try
+        return Ok(ApiResponse<EnhancedChatResponse>.SuccessResult(new EnhancedChatResponse
         {
-            var response = await _aiAssistantService.GetChatResponseAsync(userId.Value, request.Message);
-            return Ok(ApiResponse<EnhancedChatResponse>.SuccessResult(new EnhancedChatResponse
-            {
-                Message = response,
-                Timestamp = DateTime.UtcNow
-            }));
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(ApiResponse<EnhancedChatResponse>.ErrorResult(ex.Message));
-        }
+            Message = response,
+            Timestamp = DateTime.UtcNow
+        }));
     }
 
     [HttpDelete("chat/clear")]
     public async Task<ActionResult<ApiResponse<bool>>> ClearChatHistory()
     {
-        var userId = GetCurrentUserId();
-        if (userId == null)
-            return Unauthorized();
-
-        try
-        {
-            await _aiAssistantService.ClearChatHistoryAsync(userId.Value);
-            return Ok(ApiResponse<bool>.SuccessResult(true, "Chat history cleared successfully"));
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(ApiResponse<bool>.ErrorResult(ex.Message));
-        }
-    }
-
-    private long? GetCurrentUserId()
-    {
-        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier);
-        return userIdClaim != null ? long.Parse(userIdClaim.Value) : null;
+        await _aiAssistantService.ClearChatHistoryAsync(User.GetUserId());
+        return Ok(ApiResponse<bool>.SuccessResult(true, "Chat history cleared successfully"));
     }
 }
 
 public class ChatRequest
 {
+    [Required]
+    [StringLength(2000)]
     public string Message { get; set; } = string.Empty;
 }
 

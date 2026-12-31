@@ -7,9 +7,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="PlantCare.Shared.Common" Version="1.0.0-preview.18" />
-    <PackageReference Include="PlantCare.Shared.Contracts" Version="1.0.0-preview.18" />
-    <PackageReference Include="PlantCare.Shared.Domain" Version="1.0.0-preview.18" />
+    <ProjectReference Include="..\..\Shared\PlantCare.Shared.Common\PlantCare.Shared.Common.csproj" />
+    <ProjectReference Include="..\..\Shared\PlantCare.Shared.Contracts\PlantCare.Shared.Contracts.csproj" />
+    <ProjectReference Include="..\..\Shared\PlantCare.Shared.Domain\PlantCare.Shared.Domain.csproj" />
   </ItemGroup>
 
   <ItemGroup>

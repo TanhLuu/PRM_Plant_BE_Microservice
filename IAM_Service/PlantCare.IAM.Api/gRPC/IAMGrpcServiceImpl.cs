@@ -41,7 +41,7 @@ public class IAMGrpcServiceImpl : IAMGrpcService.IAMGrpcServiceBase
         var user = await _userService.GetByEmailAsync(request.Email);
         if (user == null)
         {
-            _logger.LogWarning("User not found by email: {Email}", request.Email);
+            _logger.LogWarning("User not found by email");
             return new UserResponse();
         }
 

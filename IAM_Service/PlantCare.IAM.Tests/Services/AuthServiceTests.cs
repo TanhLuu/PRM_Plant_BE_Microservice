@@ -8,6 +8,7 @@ using PlantCare.IAM.Domain.Entities;
 using PlantCare.IAM.Domain.Interfaces;
 using PlantCare.Shared.Domain.Enums;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace PlantCare.IAM.Tests.Services;
 
@@ -34,11 +35,12 @@ public class AuthServiceTests
         _unitOfWorkMock.Setup(u => u.RefreshTokens).Returns(_refreshTokenRepoMock.Object);
         _unitOfWorkMock.Setup(u => u.VerificationCodes).Returns(_verificationCodeRepoMock.Object);
 
-        _configurationMock.Setup(c => c["Jwt:Key"]).Returns("REMOVED_JWT_KEY");
+        _configurationMock.Setup(c => c["Jwt:Key"]).Returns("unit-tests-only-0123456789-abcdefghij");
         _configurationMock.Setup(c => c["Jwt:Issuer"]).Returns("PlantCareIAM");
         _configurationMock.Setup(c => c["Jwt:Audience"]).Returns("PlantCareAPI");
 
-        _sut = new AuthService(_unitOfWorkMock.Object, _configurationMock.Object, _emailServiceMock.Object);
+        _sut = new AuthService(_unitOfWorkMock.Object, _configurationMock.Object, _emailServiceMock.Object,
+            NullLogger<AuthService>.Instance);
     }
 
     #region RegisterAsync Tests
@@ -174,15 +176,17 @@ public class AuthServiceTests
         {
             Id = 1,
             UserId = user.Id,
-            Token = "valid-refresh-token",
+            Token = RefreshToken.Hash("valid-refresh-token"),
             ExpiredAt = DateTime.UtcNow.AddDays(7),
             IsRevoked = false
         };
 
-        _refreshTokenRepoMock.Setup(r => r.GetByTokenAsync("valid-refresh-token")).ReturnsAsync(refreshToken);
+        _refreshTokenRepoMock.Setup(r => r.GetByHashAsync(RefreshToken.Hash("valid-refresh-token"))).ReturnsAsync(refreshToken);
         _userRepoMock.Setup(r => r.GetByIdAsync(user.Id)).ReturnsAsync(user);
         _refreshTokenRepoMock.Setup(r => r.AddAsync(It.IsAny<RefreshToken>()))
             .ReturnsAsync((RefreshToken rt) => rt);
+
+        _refreshTokenRepoMock.Setup(r => r.RevokeAsync(refreshToken.Token)).ReturnsAsync(true);
 
         // Act
         var result = await _sut.RefreshTokenAsync("valid-refresh-token");
@@ -191,13 +195,13 @@ public class AuthServiceTests
         result.Should().NotBeNull();
         result.AccessToken.Should().NotBeEmpty();
         result.RefreshToken.Should().NotBeEmpty();
-        _refreshTokenRepoMock.Verify(r => r.RevokeTokenAsync("valid-refresh-token"), Times.Once);
+        _refreshTokenRepoMock.Verify(r => r.RevokeAsync(refreshToken.Token), Times.Once);
     }
 
     [Fact]
     public async Task RefreshTokenAsync_ThrowsException_WhenTokenNotFound()
     {
-        _refreshTokenRepoMock.Setup(r => r.GetByTokenAsync("invalid-token")).ReturnsAsync((RefreshToken?)null);
+        _refreshTokenRepoMock.Setup(r => r.GetByHashAsync(RefreshToken.Hash("invalid-token"))).ReturnsAsync((RefreshToken?)null);
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _sut.RefreshTokenAsync("invalid-token"));
         ex.Message.Should().Be("Invalid or expired refresh token");
@@ -208,10 +212,10 @@ public class AuthServiceTests
     {
         var refreshToken = new RefreshToken
         {
-            Id = 1, UserId = 1, Token = "revoked-token",
+            Id = 1, UserId = 1, Token = RefreshToken.Hash("revoked-token"),
             ExpiredAt = DateTime.UtcNow.AddDays(7), IsRevoked = true
         };
-        _refreshTokenRepoMock.Setup(r => r.GetByTokenAsync("revoked-token")).ReturnsAsync(refreshToken);
+        _refreshTokenRepoMock.Setup(r => r.GetByHashAsync(RefreshToken.Hash("revoked-token"))).ReturnsAsync(refreshToken);
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _sut.RefreshTokenAsync("revoked-token"));
         ex.Message.Should().Be("Invalid or expired refresh token");
@@ -222,10 +226,10 @@ public class AuthServiceTests
     {
         var refreshToken = new RefreshToken
         {
-            Id = 1, UserId = 1, Token = "expired-token",
+            Id = 1, UserId = 1, Token = RefreshToken.Hash("expired-token"),
             ExpiredAt = DateTime.UtcNow.AddDays(-1), IsRevoked = false
         };
-        _refreshTokenRepoMock.Setup(r => r.GetByTokenAsync("expired-token")).ReturnsAsync(refreshToken);
+        _refreshTokenRepoMock.Setup(r => r.GetByHashAsync(RefreshToken.Hash("expired-token"))).ReturnsAsync(refreshToken);
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _sut.RefreshTokenAsync("expired-token"));
         ex.Message.Should().Be("Invalid or expired refresh token");
@@ -236,10 +240,10 @@ public class AuthServiceTests
     {
         var refreshToken = new RefreshToken
         {
-            Id = 1, UserId = 999, Token = "valid-token",
+            Id = 1, UserId = 999, Token = RefreshToken.Hash("valid-token"),
             ExpiredAt = DateTime.UtcNow.AddDays(7), IsRevoked = false
         };
-        _refreshTokenRepoMock.Setup(r => r.GetByTokenAsync("valid-token")).ReturnsAsync(refreshToken);
+        _refreshTokenRepoMock.Setup(r => r.GetByHashAsync(RefreshToken.Hash("valid-token"))).ReturnsAsync(refreshToken);
         _userRepoMock.Setup(r => r.GetByIdAsync(999)).ReturnsAsync((User?)null);
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _sut.RefreshTokenAsync("valid-token"));
@@ -307,12 +311,11 @@ public class AuthServiceTests
     #region LogoutAsync Tests
 
     [Fact]
-    public async Task LogoutAsync_RevokesToken_AndSavesChanges()
+    public async Task LogoutAsync_RevokesToken()
     {
         await _sut.LogoutAsync("some-token");
 
-        _refreshTokenRepoMock.Verify(r => r.RevokeTokenAsync("some-token"), Times.Once);
-        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(), Times.Once);
+        _refreshTokenRepoMock.Verify(r => r.RevokeAsync(RefreshToken.Hash("some-token")), Times.Once);
     }
 
     #endregion
@@ -365,18 +368,32 @@ public class AuthServiceTests
         ex.Message.Should().Be("Email already exists");
     }
 
+    [Fact]
+    public async Task CreateExpertAsync_RemovesAccount_WhenEmailFails()
+    {
+        _userRepoMock.Setup(r => r.AddAsync(It.IsAny<User>())).ReturnsAsync((User u) => u);
+        _emailServiceMock
+            .Setup(e => e.SendExpertCredentialsAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
+            .ThrowsAsync(new Exception("SMTP is down"));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _sut.CreateExpertAsync(
+            new CreateExpertRequest { FullName = "Expert User", Email = "expert@example.com" }));
+
+        _userRepoMock.Verify(r => r.RemoveAsync(It.Is<User>(u => u.Email == "expert@example.com")), Times.Once);
+    }
+
     #endregion
 
     #region ResendVerificationCodeAsync Tests
 
     [Fact]
-    public async Task ResendVerificationCodeAsync_ThrowsException_WhenUserNotFound()
+    public async Task ResendVerificationCodeAsync_DoesNotReveal_WhetherUserExists()
     {
         _userRepoMock.Setup(r => r.GetByEmailAsync("nonexistent@example.com")).ReturnsAsync((User?)null);
 
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _sut.ResendVerificationCodeAsync(new ResendVerificationCodeRequest { Email = "nonexistent@example.com" }));
-        ex.Message.Should().Be("User not found");
+        await _sut.ResendVerificationCodeAsync(new ResendVerificationCodeRequest { Email = "nonexistent@example.com" });
+
+        _verificationCodeRepoMock.Verify(r => r.AddAsync(It.IsAny<VerificationCode>()), Times.Never);
     }
 
     #endregion
@@ -408,6 +425,20 @@ public class AuthServiceTests
         _verificationCodeRepoMock.Verify(r => r.AddAsync(It.IsAny<VerificationCode>()), Times.Never);
     }
 
+    [Fact]
+    public async Task ForgotPasswordAsync_DoesNotSendAgain_WithinCooldown()
+    {
+        var user = CreateTestUser(1, "test@example.com", "Test123!", isActive: true);
+        _userRepoMock.Setup(r => r.GetByEmailAsync(user.Email)).ReturnsAsync(user);
+        _verificationCodeRepoMock
+            .Setup(r => r.WasSentSinceAsync(1, VerificationCodeType.PasswordReset, It.IsAny<DateTime>()))
+            .ReturnsAsync(true);
+
+        await _sut.ForgotPasswordAsync(new ForgotPasswordRequest { Email = user.Email });
+
+        _emailServiceMock.VerifyNoOtherCalls();
+    }
+
     #endregion
 
     #region ResetPasswordAsync Tests
@@ -429,8 +460,6 @@ public class AuthServiceTests
         };
 
         _userRepoMock.Setup(r => r.GetByEmailAsync(user.Email)).ReturnsAsync(user);
-        _verificationCodeRepoMock.Setup(r => r.GetActiveCodeAsync(1, VerificationCodeType.PasswordReset))
-            .ReturnsAsync(verificationCode);
         _verificationCodeRepoMock.Setup(r => r.GetValidCodeAsync(1, "123456", VerificationCodeType.PasswordReset))
             .ReturnsAsync(verificationCode);
 
@@ -461,28 +490,15 @@ public class AuthServiceTests
                 Code = "123456",
                 NewPassword = "NewPassword1!"
             }));
-        ex.Message.Should().Be("User not found");
+        ex.Message.Should().Be("Invalid or expired verification code");
     }
 
     [Fact]
     public async Task ResetPasswordAsync_ThrowsException_WhenCodeIsInvalid()
     {
         var user = CreateTestUser(1, "test@example.com", "Test123!", isActive: true);
-        var verificationCode = new VerificationCode
-        {
-            Id = 1,
-            UserId = 1,
-            Code = "123456",
-            Type = VerificationCodeType.PasswordReset,
-            ExpiredAt = DateTime.UtcNow.AddMinutes(5),
-            IsUsed = false,
-            FailedAttempts = 1,
-            LockedUntil = null
-        };
 
         _userRepoMock.Setup(r => r.GetByEmailAsync(user.Email)).ReturnsAsync(user);
-        _verificationCodeRepoMock.Setup(r => r.GetActiveCodeAsync(1, VerificationCodeType.PasswordReset))
-            .ReturnsAsync(verificationCode);
         _verificationCodeRepoMock.Setup(r => r.GetValidCodeAsync(1, "000000", VerificationCodeType.PasswordReset))
             .ReturnsAsync((VerificationCode?)null);
 
@@ -493,7 +509,7 @@ public class AuthServiceTests
                 Code = "000000",
                 NewPassword = "NewPassword1!"
             }));
-        ex.Message.Should().Contain("Invalid verification code");
+        ex.Message.Should().Be("Invalid or expired verification code");
     }
 
     #endregion

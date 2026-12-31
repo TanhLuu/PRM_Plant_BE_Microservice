@@ -19,7 +19,7 @@ public class ChatHistoryRepository : IChatHistoryRepository
     public async Task<List<ChatHistory>> GetByUserIdAsync(long userId, int limit = 10)
     {
         return await _dbSet.Where(c => c.UserId == userId)
-                           .OrderByDescending(c => c.CreatedAt)
+                           .OrderByDescending(c => c.CreatedAt).ThenByDescending(c => c.Id)
                            .Take(limit)
                            .ToListAsync();
     }

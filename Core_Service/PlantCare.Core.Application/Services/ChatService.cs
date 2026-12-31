@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+using PlantCare.Shared.Common;
 using PlantCare.Core.Application.DTOs;
 using PlantCare.Core.Application.Interfaces;
 using PlantCare.Core.Domain.Entities;
@@ -7,26 +9,26 @@ namespace PlantCare.Core.Application.Services;
 
 public class ChatService : IChatService
 {
+    private const int MaxMessageLength = 4000;
+
     private readonly IUnitOfWork _unitOfWork;
     private readonly IIAMGrpcClient _iamGrpcClient;
     private readonly INotificationService _notificationService;
+    private readonly ILogger<ChatService> _logger;
 
-    public ChatService(IUnitOfWork unitOfWork, IIAMGrpcClient iamGrpcClient, INotificationService notificationService)
+    public ChatService(IUnitOfWork unitOfWork, IIAMGrpcClient iamGrpcClient, INotificationService notificationService, ILogger<ChatService> logger)
     {
         _unitOfWork = unitOfWork;
         _iamGrpcClient = iamGrpcClient;
         _notificationService = notificationService;
+        _logger = logger;
     }
 
     public async Task<IEnumerable<ChatMessageDto>> GetChatHistoryAsync(long userId, long consultationId, int page, int pageSize)
     {
-        // Validate that the user is a participant in this consultation
-        var consultation = await _unitOfWork.Consultations.GetByIdAsync(consultationId);
-        if (consultation == null)
-            throw new InvalidOperationException("Consultation not found.");
-
-        if (consultation.UserId != userId && consultation.ExpertId != userId)
-            throw new UnauthorizedAccessException("You are not a participant in this consultation.");
+        await GetForParticipantAsync(userId, consultationId);
+        page = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 1, 100);
 
         var messages = await _unitOfWork.ChatMessages.GetByConsultationIdAsync(consultationId, page, pageSize);
         var result = new List<ChatMessageDto>();
@@ -48,12 +50,10 @@ public class ChatService : IChatService
         if (string.IsNullOrWhiteSpace(request.Content) && string.IsNullOrWhiteSpace(request.AttachmentUrl))
             throw new ArgumentException("Message must contain text or an attachment.");
 
-        var consultation = await _unitOfWork.Consultations.GetByIdAsync(consultationId);
-        if (consultation == null)
-            throw new InvalidOperationException("Consultation not found.");
+        if (request.Content?.Length > MaxMessageLength)
+            throw new ArgumentException($"Message must not exceed {MaxMessageLength} characters.");
 
-        if (consultation.UserId != senderId && consultation.ExpertId != senderId)
-            throw new UnauthorizedAccessException("You are not a participant in this consultation.");
+        var consultation = await GetForParticipantAsync(senderId, consultationId);
 
         var message = new ChatMessage
         {
@@ -98,7 +98,7 @@ public class ChatService : IChatService
             catch (Exception ex)
             {
                 // Không để lỗi notification phá vỡ việc gửi tin nhắn
-                Console.WriteLine($"[ChatService] Warning: Failed to create notification for message: {ex.Message}");
+                _logger.LogWarning(ex, "Could not notify user {UserId} about a new message", receiverId.Value);
             }
         }
 
@@ -113,20 +113,38 @@ public class ChatService : IChatService
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[ChatService] Warning: Failed to get sender info via gRPC: {ex.Message}");
+            _logger.LogWarning(ex, "Could not load the sender of a message");
         }
 
         return MapToDto(message, senderName, senderAvatarUrl);
     }
 
+    public Task EnsureParticipantAsync(long userId, long consultationId) =>
+        GetForParticipantAsync(userId, consultationId);
+
+    private async Task<ConsultationRequest> GetForParticipantAsync(long userId, long consultationId)
+    {
+        var consultation = await _unitOfWork.Consultations.GetByIdAsync(consultationId)
+            ?? throw new NotFoundException("Consultation not found.");
+
+        return consultation.UserId == userId || consultation.ExpertId == userId
+            ? consultation
+            : throw new UnauthorizedAccessException("You are not a participant in this consultation.");
+    }
+
     public async Task MarkAsReadAsync(long consultationId, long readerId)
     {
+        await GetForParticipantAsync(readerId, consultationId);
         await _unitOfWork.ChatMessages.MarkAsReadAsync(consultationId, readerId);
         await _unitOfWork.SaveChangesAsync();
     }
 
     public async Task<long> GetOrCreateConsultationForChatAsync(long userId, long expertId)
     {
+        var expert = await _iamGrpcClient.GetUserByIdAsync(expertId);
+        if (expert is not { Role: "Expert", IsActive: true } || expertId == userId)
+            throw new NotFoundException("Expert not found.");
+
         var userConsultations = await _unitOfWork.Consultations.GetByUserIdAsync(userId);
         var existing = userConsultations.FirstOrDefault(c => c.ExpertId == expertId && 
             (c.Status == ConsultationStatus.Accepted || c.Status == ConsultationStatus.Completed));

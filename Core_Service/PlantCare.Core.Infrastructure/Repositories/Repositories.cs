@@ -178,6 +178,7 @@ public class ConsultationRepository : IConsultationRepository
     public async Task<ConsultationRequest?> GetByIdAsync(long id) => await _dbSet.FindAsync(id);
     public async Task<IEnumerable<ConsultationRequest>> GetByUserIdAsync(long userId) => await _dbSet.Where(c => c.UserId == userId).ToListAsync();
     public async Task<IEnumerable<ConsultationRequest>> GetByExpertIdAsync(long expertId) => await _dbSet.Where(c => c.ExpertId == expertId).ToListAsync();
+    public Task<bool> IsAssignedToPlantAsync(long expertId, long plantId) => _dbSet.AnyAsync(c => c.ExpertId == expertId && c.PlantId == plantId);
     public async Task<IEnumerable<ConsultationRequest>> GetAllAsync() => await _dbSet.ToListAsync();
     public async Task<IEnumerable<ConsultationRequest>> GetPendingAsync() => await _dbSet.Where(c => c.Status == ConsultationStatus.Pending).ToListAsync();
     public async Task<ConsultationRequest> AddAsync(ConsultationRequest request) { await _dbSet.AddAsync(request); return request; }
@@ -208,15 +209,12 @@ public class NotificationRepository : INotificationRepository
         await _dbSet.CountAsync(n => n.UserId == userId && !n.IsRead);
 
     public async Task<Notification> AddAsync(Notification notification) { await _dbSet.AddAsync(notification); return notification; }
-    public async Task MarkAsReadAsync(long id)
-    {
-        var notif = await _dbSet.FindAsync(id);
-        if (notif != null)
-        {
-            notif.IsRead = true;
-            notif.ReadAt = DateTime.UtcNow;
-        }
-    }
+    public async Task<bool> MarkAsReadAsync(long userId, long id) =>
+        await _dbSet
+            .Where(n => n.Id == id && n.UserId == userId)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(n => n.IsRead, true)
+                .SetProperty(n => n.ReadAt, n => n.ReadAt ?? DateTime.UtcNow)) > 0;
     public async Task MarkAllAsReadAsync(long userId)
     {
         var notifs = await _dbSet.Where(n => n.UserId == userId && !n.IsRead).ToListAsync();

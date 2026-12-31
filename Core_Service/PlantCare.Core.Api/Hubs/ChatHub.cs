@@ -1,3 +1,5 @@
+using PlantCare.Shared.Common;
+using PlantCare.Shared.Web;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using PlantCare.Core.Application.DTOs;
@@ -23,14 +25,12 @@ public class ChatHub : Hub
     /// </summary>
     public async Task JoinConsultation(long consultationId)
     {
-        var userId = GetCurrentUserId();
-        if (userId == null) throw new HubException("Unauthorized.");
-
-        var groupName = GetGroupName(consultationId);
-        await Groups.AddToGroupAsync(Context.ConnectionId, groupName);
+        var userId = Context.User!.GetUserId();
+        await RunAsync(() => _chatService.EnsureParticipantAsync(userId, consultationId));
+        await Groups.AddToGroupAsync(Context.ConnectionId, GetGroupName(consultationId));
 
         // Mark messages as read when user joins
-        await _chatService.MarkAsReadAsync(consultationId, userId.Value);
+        await _chatService.MarkAsReadAsync(consultationId, userId);
     }
 
     /// <summary>
@@ -47,20 +47,27 @@ public class ChatHub : Hub
     /// </summary>
     public async Task SendMessage(long consultationId, SendMessageRequest request)
     {
-        var userId = GetCurrentUserId();
-        if (userId == null) throw new HubException("Unauthorized.");
-
-        var savedMessage = await _chatService.SaveMessageAsync(userId.Value, consultationId, request);
+        var userId = Context.User!.GetUserId();
+        ChatMessageDto savedMessage = null!;
+        await RunAsync(async () =>
+            savedMessage = await _chatService.SaveMessageAsync(userId, consultationId, request));
 
         var groupName = GetGroupName(consultationId);
         // Broadcast to everyone in the group (including the sender)
         await Clients.Group(groupName).SendAsync("ReceiveMessage", savedMessage);
     }
 
-    private long? GetCurrentUserId()
+    /// <summary>Passes on the reasons meant for the client; SignalR hides all other errors.</summary>
+    private static async Task RunAsync(Func<Task> action)
     {
-        var claim = Context.User?.FindFirst(ClaimTypes.NameIdentifier);
-        return claim != null ? long.Parse(claim.Value) : null;
+        try
+        {
+            await action();
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or NotFoundException or ArgumentException)
+        {
+            throw new HubException(ex.Message);
+        }
     }
 
     private static string GetGroupName(long consultationId) => $"Consultation_{consultationId}";

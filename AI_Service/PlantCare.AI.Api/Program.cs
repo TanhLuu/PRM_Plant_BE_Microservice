@@ -1,122 +1,41 @@
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
-using PlantCare.AI.Api.Extensions;
-using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
+using PlantCare.AI.Api.Extensions;
+using PlantCare.AI.Infrastructure.Data;
+using PlantCare.Shared.Web;
+
+DotEnv.Load();
 
 var builder = WebApplication.CreateBuilder(args);
 
-// JSON Options - use camelCase for API responses
-builder.Services.AddControllers()
-    .AddJsonOptions(options =>
-    {
-        options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
-        options.JsonSerializerOptions.DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull;
-    });
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen(c =>
+builder.Services.AddControllers().AddJsonOptions(options =>
 {
-    c.SwaggerDoc("v1", new() { Title = "PlantCare AI API", Version = "v1" });
-
-    c.AddSecurityDefinition("Bearer", new Microsoft.OpenApi.Models.OpenApiSecurityScheme
-    {
-        Description = "JWT Authorization header using the Bearer scheme. Enter 'Bearer' [space] and then your token.",
-        Name = "Authorization",
-        In = Microsoft.OpenApi.Models.ParameterLocation.Header,
-        Type = Microsoft.OpenApi.Models.SecuritySchemeType.ApiKey,
-        Scheme = "Bearer"
-    });
-
-    c.AddSecurityRequirement(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement
-    {
-        {
-            new Microsoft.OpenApi.Models.OpenApiSecurityScheme
-            {
-                Reference = new Microsoft.OpenApi.Models.OpenApiReference
-                {
-                    Type = Microsoft.OpenApi.Models.ReferenceType.SecurityScheme,
-                    Id = "Bearer"
-                }
-            },
-            Array.Empty<string>()
-        }
-    });
+    options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+    options.JsonSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
 });
-
-// JWT Authentication
-var jwtKey = builder.Configuration["Jwt:Key"] ?? throw new InvalidOperationException("JWT Key not configured");
-var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "PlantCareIAM";
-var jwtAudience = builder.Configuration["Jwt:Audience"] ?? "PlantCareAPI";
-
-builder.Services.AddAuthentication(options =>
-{
-    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-})
-.AddJwtBearer(options =>
-{
-    options.TokenValidationParameters = new TokenValidationParameters
-    {
-        ValidateIssuer = true,
-        ValidateAudience = true,
-        ValidateLifetime = true,
-        ValidateIssuerSigningKey = true,
-        ValidIssuer = jwtIssuer,
-        ValidAudience = jwtAudience,
-        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
-    };
-});
-
-// AI Services
+builder.Services.AddPlantCareSwagger("PlantCare AI API");
+builder.Services.AddPlantCareJwt(builder.Configuration);
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+builder.Services.AddProblemDetails();
+builder.Services.AddHealthChecks();
 builder.Services.AddAIServices(builder.Configuration);
 
 var app = builder.Build();
 
-if (app.Environment.IsDevelopment())
-{
-    app.UseSwagger();
-    app.UseSwaggerUI(c =>
-    {
-        c.SwaggerEndpoint("/swagger/v1/swagger.json", "PlantCare AI API V1");
-        c.RoutePrefix = string.Empty;
-    });
-}
-
+app.UseExceptionHandler();
+app.UsePlantCareSwagger();
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHealthChecks("/health");
 
-using (var scope = app.Services.CreateScope())
+await using (var scope = app.Services.CreateAsyncScope())
 {
-    await using (var db = scope.ServiceProvider.GetRequiredService<PlantCare.AI.Infrastructure.Data.AIDbContext>())
-    {
-        var connString = db.Database.GetConnectionString()!;
-        var connBuilder = new Npgsql.NpgsqlConnectionStringBuilder(connString);
-        var dbName = connBuilder.Database;
-        connBuilder.Database = "postgres";
-
-        await using var masterConn = new Npgsql.NpgsqlConnection(connBuilder.ConnectionString);
-        await masterConn.OpenAsync();
-        await using var checkCmd = masterConn.CreateCommand();
-        checkCmd.CommandText = $@"SELECT 1 FROM pg_database WHERE datname = '{dbName}'";
-        var exists = await checkCmd.ExecuteScalarAsync();
-        if (exists == null)
-        {
-            try
-            {
-                await using var createCmd = masterConn.CreateCommand();
-                createCmd.CommandText = $@"CREATE DATABASE ""{dbName}""";
-                await createCmd.ExecuteNonQueryAsync();
-            }
-            catch (Npgsql.PostgresException ex) when (ex.SqlState == "42P04") { }
-        }
-        await masterConn.CloseAsync();
-
-        try { await db.Database.ExecuteSqlRawAsync(@"CREATE SCHEMA IF NOT EXISTS ai;"); } catch { }
-        try { await db.Database.ExecuteSqlRawAsync(db.Database.GenerateCreateScript()); } catch { }
-    }
+    await scope.ServiceProvider.GetRequiredService<AIDbContext>().Database.MigrateAsync();
 }
 
 app.Run();
+
+public partial class Program;

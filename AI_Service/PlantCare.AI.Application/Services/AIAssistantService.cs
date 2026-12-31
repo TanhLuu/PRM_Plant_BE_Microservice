@@ -67,28 +67,19 @@ public class AIAssistantService : IAIAssistantService
     {
         try
         {
-            var chatHistory = await _unitOfWork.ChatHistories.GetByUserIdAsync(userId, 10);
-            var historyText = "";
-            if (chatHistory.Any())
+            var recentFirst = await _unitOfWork.ChatHistories.GetByUserIdAsync(userId, 10);
+
+            var messages = new List<OllamaMessageRequest>
             {
-                historyText = "\n=== LICH SU TRO CHUYEN GAN NHAT ===\n";
-                foreach (var chat in chatHistory)
-                {
-                    var role = chat.Role == "user" ? "Nguoi dung" : "Giao su PlantCare";
-                    historyText += $"{role}: {chat.Content}\n";
-                }
-            }
-            
-            var prompt = $@"{BuildSystemPrompt()}
-{historyText}
-Nguoi dung: {userMessage}
+                new() { role = "system", content = BuildSystemPrompt() }
+            };
+            messages.AddRange(recentFirst
+                .AsEnumerable()
+                .Reverse()
+                .Select(chat => new OllamaMessageRequest { role = chat.Role, content = chat.Content }));
+            messages.Add(new OllamaMessageRequest { role = "user", content = userMessage });
 
-Yeu cau:
-- Tra loi nhu mot giao su dang tu van cho sinh vien
-- Su dung emoji phu hop 🌿🌱🍀
-- Tra loi ngan gon, suc tich (duoi 150 tu)";
-
-            var response = await CallOllamaAsync(prompt);
+            var response = await CallOllamaAsync(messages);
             
             await _unitOfWork.ChatHistories.AddAsync(new Domain.Entities.ChatHistory
             {
@@ -120,15 +111,12 @@ Yeu cau:
         await _unitOfWork.ChatHistories.ClearByUserIdAsync(userId);
     }
 
-    private async Task<string> CallOllamaAsync(string prompt)
+    private async Task<string> CallOllamaAsync(List<OllamaMessageRequest> messages)
     {
         var request = new OllamaChatRequest
         {
             model = _model,
-            messages = new List<OllamaMessageRequest>
-            {
-                new OllamaMessageRequest { role = "user", content = prompt }
-            },
+            messages = messages,
             stream = false,
             options = new OllamaOptions { temperature = 0.3, top_p = 0.8, num_predict = 150 }
         };
@@ -148,7 +136,6 @@ Yeu cau:
         }
 
         var content = await response.Content.ReadAsStringAsync();
-        _logger.LogDebug("Ollama response: {Response}", content);
 
         var result = JsonSerializer.Deserialize<OllamaChatResponse>(content);
         

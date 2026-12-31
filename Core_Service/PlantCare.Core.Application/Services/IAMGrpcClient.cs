@@ -9,6 +9,9 @@ public class IAMGrpcClient : IIAMGrpcClient
     private readonly IAMGrpcService.IAMGrpcServiceClient _client;
     private readonly ILogger<IAMGrpcClient> _logger;
 
+    // One instance serves one request, and lists often name the same few people.
+    private readonly Dictionary<long, UserDto?> _usersById = new();
+
     public IAMGrpcClient(IAMGrpcService.IAMGrpcServiceClient client, ILogger<IAMGrpcClient> logger)
     {
         _client = client;
@@ -16,6 +19,14 @@ public class IAMGrpcClient : IIAMGrpcClient
     }
 
     public async Task<UserDto?> GetUserByIdAsync(long userId)
+    {
+        if (!_usersById.TryGetValue(userId, out var user))
+            _usersById[userId] = user = await FetchUserByIdAsync(userId);
+
+        return user;
+    }
+
+    private async Task<UserDto?> FetchUserByIdAsync(long userId)
     {
         try
         {
@@ -62,7 +73,7 @@ public class IAMGrpcClient : IIAMGrpcClient
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error calling GetUserByEmail for email {Email}", email);
+            _logger.LogError(ex, "Error calling GetUserByEmail");
             return null;
         }
     }

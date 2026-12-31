@@ -1,3 +1,4 @@
+using PlantCare.Shared.Common;
 using Moq;
 using FluentAssertions;
 using PlantCare.Core.Application.DTOs;
@@ -15,6 +16,7 @@ public class CareServiceTests
     private readonly Mock<IUnitOfWork> _unitOfWorkMock;
     private readonly Mock<ICareLogRepository> _careLogRepoMock;
     private readonly Mock<IPlantRepository> _plantRepoMock;
+    private readonly Mock<IPlantSpeciesRepository> _speciesRepoMock = new();
     private readonly CareService _sut;
 
     public CareServiceTests()
@@ -25,6 +27,8 @@ public class CareServiceTests
 
         _unitOfWorkMock.Setup(u => u.CareLogs).Returns(_careLogRepoMock.Object);
         _unitOfWorkMock.Setup(u => u.Plants).Returns(_plantRepoMock.Object);
+        _unitOfWorkMock.Setup(u => u.PlantSpecies).Returns(_speciesRepoMock.Object);
+        _unitOfWorkMock.Setup(u => u.Consultations).Returns(new Mock<IConsultationRepository>().Object);
 
         _sut = new CareService(_unitOfWorkMock.Object);
     }
@@ -48,7 +52,7 @@ public class CareServiceTests
             .ReturnsAsync((CareLog c) => c);
 
         // Act
-        var result = await _sut.LogCareActionAsync(1, request);
+        var result = await _sut.LogCareActionAsync(1, 1, request);
 
         // Assert
         result.Should().NotBeNull();
@@ -68,8 +72,38 @@ public class CareServiceTests
         _plantRepoMock.Setup(r => r.GetByIdAsync(999)).ReturnsAsync((Plant?)null);
 
         // Act & Assert
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _sut.LogCareActionAsync(999, request));
+        await Assert.ThrowsAsync<NotFoundException>(
+            () => _sut.LogCareActionAsync(1, 999, request));
+    }
+
+    [Fact]
+    public async Task LogCareActionAsync_ThrowsNotFound_ForAnotherUsersPlant()
+    {
+        _plantRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(CreateTestPlant(1, "My Plant", userId: 1));
+
+        await Assert.ThrowsAsync<NotFoundException>(() => _sut.LogCareActionAsync(
+            2, 1, new CreateCareLogRequest { ActionType = CareActionType.Watering }));
+
+        _careLogRepoMock.Verify(r => r.AddAsync(It.IsAny<CareLog>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task LogCareActionAsync_SchedulesNextWatering_FromSpecies()
+    {
+        var plant = CreateTestPlant(1, "My Plant", 1);
+        var wateredAt = new DateTime(2026, 7, 1, 8, 0, 0, DateTimeKind.Utc);
+        _plantRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(plant);
+        _speciesRepoMock.Setup(r => r.GetByIdAsync(1))
+            .ReturnsAsync(new PlantSpecies { Id = 1, RecommendedWaterIntervalDays = 7 });
+        _careLogRepoMock.Setup(r => r.AddAsync(It.IsAny<CareLog>())).ReturnsAsync((CareLog c) => c);
+
+        await _sut.LogCareActionAsync(1, 1, new CreateCareLogRequest
+        {
+            ActionType = CareActionType.Watering,
+            ActionDate = wateredAt
+        });
+
+        plant.NextWateringAt.Should().Be(wateredAt.AddDays(7));
     }
 
     #endregion
@@ -86,10 +120,11 @@ public class CareServiceTests
             CreateTestCareLog(2, 1, CareActionType.Fertilizing)
         };
 
+        _plantRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(CreateTestPlant(1, "My Plant", 1));
         _careLogRepoMock.Setup(r => r.GetByPlantIdAsync(1)).ReturnsAsync(careLogs);
 
         // Act
-        var result = await _sut.GetPlantCareLogsAsync(1);
+        var result = await _sut.GetPlantCareLogsAsync(1, 1);
 
         // Assert
         result.Should().HaveCount(2);
@@ -99,10 +134,11 @@ public class CareServiceTests
     public async Task GetPlantCareLogsAsync_ReturnsEmpty_WhenNoLogs()
     {
         // Arrange
+        _plantRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(CreateTestPlant(1, "My Plant", 1));
         _careLogRepoMock.Setup(r => r.GetByPlantIdAsync(1)).ReturnsAsync(new List<CareLog>());
 
         // Act
-        var result = await _sut.GetPlantCareLogsAsync(1);
+        var result = await _sut.GetPlantCareLogsAsync(1, 1);
 
         // Assert
         result.Should().BeEmpty();

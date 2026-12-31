@@ -9,24 +9,25 @@ public interface IUserRepository
     Task<IEnumerable<User>> GetAllAsync();
     Task<User> AddAsync(User user);
     Task UpdateAsync(User user);
+    Task RemoveAsync(User user);
     Task<int> GetTotalCountAsync();
 }
 
 public interface IRefreshTokenRepository
 {
-    Task<RefreshToken?> GetByTokenAsync(string token);
+    Task<RefreshToken?> GetByHashAsync(string tokenHash);
     Task<RefreshToken> AddAsync(RefreshToken refreshToken);
-    Task RevokeTokenAsync(string token);
+    /// <summary>Returns false when the token does not exist or was already revoked.</summary>
+    Task<bool> RevokeAsync(string tokenHash);
     Task RevokeAllUserTokensAsync(long userId);
 }
 
 public interface IVerificationCodeRepository
 {
     Task<VerificationCode> AddAsync(VerificationCode verificationCode);
+    /// <summary>Uses up one attempt and returns the active code if it matches.</summary>
     Task<VerificationCode?> GetValidCodeAsync(long userId, string code, VerificationCodeType type);
-    Task<VerificationCode?> GetActiveCodeAsync(long userId, VerificationCodeType type);
+    Task<bool> WasSentSinceAsync(long userId, VerificationCodeType type, DateTime since);
     Task MarkAsUsedAsync(VerificationCode verificationCode);
     Task InvalidatePreviousCodesAsync(long userId, VerificationCodeType type);
-    Task IncrementFailedAttemptsAsync(VerificationCode verificationCode);
-    Task ResetFailedAttemptsAsync(VerificationCode verificationCode);
 }

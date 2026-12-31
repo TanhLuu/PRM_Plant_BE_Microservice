@@ -1,3 +1,4 @@
+using PlantCare.Shared.Web;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PlantCare.Core.Application.DTOs;
@@ -51,6 +52,7 @@ public class NotificationsController : ControllerBase
     public async Task<ActionResult<ApiResponse<NotificationDto>>> Create([FromBody] CreateNotificationRequest request)
     {
         if (!ModelState.IsValid) return BadRequest(ModelState);
+        request.SenderId = User.GetUserId();
         var dto = await _notificationService.CreateAsync(request);
         return Ok(ApiResponse<NotificationDto>.SuccessResult(dto, "Notification created"));
     }
@@ -58,7 +60,7 @@ public class NotificationsController : ControllerBase
     [HttpPut("{id}/read")]
     public async Task<ActionResult> MarkAsRead(long id)
     {
-        await _notificationService.MarkAsReadAsync(id);
+        await _notificationService.MarkAsReadAsync(User.GetUserId(), id);
         return Ok(ApiResponse<object>.SuccessResult(null!, "Notification marked as read"));
     }
 

@@ -69,7 +69,7 @@ public class ExpertsController : ControllerBase
             var profile = await _expertService.UpdateProfileAsync(userId.Value, request);
             return Ok(ApiResponse<ExpertProfileDto>.SuccessResult(profile, "Cập nhật hồ sơ chuyên gia thành công."));
         }
-        catch (Exception ex)
+        catch (InvalidOperationException ex)
         {
             return BadRequest(ApiResponse<ExpertProfileDto>.ErrorResult(ex.Message));
         }

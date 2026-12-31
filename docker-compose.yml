@@ -1,90 +1,77 @@
+name: plantcare
+
+x-service: &service
+  restart: unless-stopped
+  depends_on:
+    db:
+      condition: service_healthy
+
 services:
   gateway:
-    build: ./Gateway_Service/Dockerfile
-    container_name: gateway-service
-    ports:
-      - "52020:52020"
-    environment:
-      - ASPNETCORE_ENVIRONMENT=Production
-    networks:
-      - plantcare-network
-    restart: unless-stopped
-
-  iam-service:
     build:
       context: .
-      dockerfile: ./IAM_Service/Dockerfile
-      args:
-        - GH_TOKEN=${GH_TOKEN}
-    container_name: iam-service
+      dockerfile: Gateway_Service/Dockerfile
     ports:
-      - "5004:5004"
+      - "${GATEWAY_PORT:-52020}:52020"
     environment:
-      - ASPNETCORE_ENVIRONMENT=Production
-      - ConnectionStrings__DefaultConnection=${DB_CONNECTION}
-    depends_on:
-      - db
-    networks:
-      - plantcare-network
+      Cors__AllowedOrigins__0: ${WEB_ORIGIN:-http://localhost:3000}
     restart: unless-stopped
+
+  # The services are reachable only inside the Docker network. Their gRPC ports have no authentication.
+  iam-service:
+    <<: *service
+    build:
+      context: .
+      dockerfile: IAM_Service/Dockerfile
+    environment:
+      ConnectionStrings__DefaultConnection: &connection Host=db;Database=plantcare;Username=postgres;Password=${POSTGRES_PASSWORD}
+      Jwt__Key: &jwtKey ${Jwt__Key:?Set Jwt__Key in .env}
+      SeedAdmin__Email: ${SeedAdmin__Email:-}
+      SeedAdmin__Password: ${SeedAdmin__Password:-}
+      DemoData__Password: ${DemoData__Password:-}
+      Email__SmtpHost: ${Email__SmtpHost:-}
+      Email__SmtpPort: ${Email__SmtpPort:-587}
+      Email__Username: ${Email__Username:-}
+      Email__Password: ${Email__Password:-}
+      Email__FromEmail: ${Email__FromEmail:-}
 
   core-service:
+    <<: *service
     build:
       context: .
-      dockerfile: ./Core_Service/Dockerfile
-      args:
-        - GH_TOKEN=${GH_TOKEN}
-    container_name: core-service
-    ports:
-      - "5005:5005"
+      dockerfile: Core_Service/Dockerfile
     environment:
-      - ASPNETCORE_ENVIRONMENT=Production
-      - ConnectionStrings__DefaultConnection=${DB_CONNECTION}
-      - GrpcServices__IAM=http://iam-service:50011
-      - GrpcServices__AI=http://ai-service:5006
-    depends_on:
-      - db
-    networks:
-      - plantcare-network
-    restart: unless-stopped
+      ConnectionStrings__DefaultConnection: *connection
+      Jwt__Key: *jwtKey
+      GrpcServices__IAM: http://iam-service:50011
 
   ai-service:
+    <<: *service
     build:
       context: .
-      dockerfile: ./AI_Service/Dockerfile
-      args:
-        - GH_TOKEN=${GH_TOKEN}
-    container_name: ai-service
-    ports:
-      - "5006:5006"
+      dockerfile: AI_Service/Dockerfile
     environment:
-      - ASPNETCORE_ENVIRONMENT=Production
-      - ConnectionStrings__DefaultConnection=${DB_CONNECTION}
-    depends_on:
-      - db
-    networks:
-      - plantcare-network
-    restart: unless-stopped
+      ConnectionStrings__DefaultConnection: *connection
+      Jwt__Key: *jwtKey
+      AI__Ollama__Url: ${OLLAMA_URL:-http://host.docker.internal:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   db:
     image: postgres:16-alpine
     environment:
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
-      - POSTGRES_DB=plantcare
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: plantcare
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./IAM_Service/init-db.sql:/docker-entrypoint-initdb.d/init.sql:ro
-    networks:
-      - plantcare-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d plantcare"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     restart: unless-stopped
-
-networks:
-  plantcare-network:
-    name: plantcare-network
-    external: true
 
 volumes:
   pgdata:

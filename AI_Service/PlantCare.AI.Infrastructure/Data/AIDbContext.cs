@@ -5,6 +5,8 @@ namespace PlantCare.AI.Infrastructure.Data;
 
 public class AIDbContext : DbContext
 {
+    public const string Schema = "ai";
+
     public AIDbContext(DbContextOptions<AIDbContext> options) : base(options)
     {
     }
@@ -15,7 +17,7 @@ public class AIDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
         
-        modelBuilder.HasDefaultSchema("ai");
+        modelBuilder.HasDefaultSchema(Schema);
 
         modelBuilder.Entity<ChatHistory>(entity =>
         {

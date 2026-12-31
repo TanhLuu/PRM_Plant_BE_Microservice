@@ -65,14 +65,7 @@ public class AuthController : ControllerBase
         
         if (!string.IsNullOrEmpty(refreshToken))
         {
-            try
-            {
-                await _authService.LogoutAsync(refreshToken);
-            }
-            catch
-            {
-                // Token may not exist in DB (e.g., already expired) - that's ok
-            }
+            await _authService.LogoutAsync(refreshToken);
         }
         
         return Ok(ApiResponse<object>.SuccessResult(null!, "Logged out successfully"));
@@ -84,7 +77,7 @@ public class AuthController : ControllerBase
         try
         {
             await _authService.ResendVerificationCodeAsync(request);
-            return Ok(ApiResponse<object>.SuccessResult(null!, "Verification code sent successfully"));
+            return Ok(ApiResponse<object>.SuccessResult(null!, "If your email is registered, a verification code has been sent"));
         }
         catch (InvalidOperationException ex)
         {

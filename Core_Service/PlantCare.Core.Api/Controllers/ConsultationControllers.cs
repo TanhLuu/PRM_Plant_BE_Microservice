@@ -1,3 +1,4 @@
+using PlantCare.Shared.Web;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PlantCare.Core.Application.DTOs;
@@ -48,14 +49,10 @@ public class ConsultationsController : ControllerBase
         try
         {
             var consultationId = await _chatService.GetOrCreateConsultationForChatAsync(userId.Value, expertId);
-            var consultation = await _consultationService.GetByIdAsync(consultationId);
-            if (consultation == null)
-            {
-                return NotFound(ApiResponse<ConsultationDto>.ErrorResult("Failed to resolve consultation."));
-            }
+            var consultation = await _consultationService.GetForUserAsync(userId.Value, isAdmin: false, consultationId);
             return Ok(ApiResponse<ConsultationDto>.SuccessResult(consultation));
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {
             return BadRequest(ApiResponse<ConsultationDto>.ErrorResult(ex.Message));
         }
@@ -73,8 +70,7 @@ public class ConsultationsController : ControllerBase
     [HttpGet("{id}")]
     public async Task<ActionResult<ApiResponse<ConsultationDto>>> GetRequest(long id)
     {
-        var consultation = await _consultationService.GetByIdAsync(id);
-        if (consultation == null) return NotFound(ApiResponse<ConsultationDto>.ErrorResult("Consultation not found"));
+        var consultation = await _consultationService.GetForUserAsync(User.GetUserId(), User.IsInRole("Admin"), id);
         return Ok(ApiResponse<ConsultationDto>.SuccessResult(consultation));
     }
 
@@ -88,7 +84,7 @@ public class ConsultationsController : ControllerBase
             var rating = await _expertService.RateExpertAsync(userId.Value, id, request);
             return Ok(ApiResponse<ExpertRatingDto>.SuccessResult(rating, "Đánh giá chuyên gia thành công"));
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {
             return BadRequest(ApiResponse<ExpertRatingDto>.ErrorResult(ex.Message));
         }
@@ -170,11 +166,7 @@ public class ExpertController : ControllerBase
             var consultation = await _consultationService.CompleteRequestAsync(expertId.Value, id, response);
             return Ok(ApiResponse<ConsultationDto>.SuccessResult(consultation, "Request completed"));
         }
-        catch (UnauthorizedAccessException ex)
-        {
-            return StatusCode(403, ApiResponse<ConsultationDto>.ErrorResult(ex.Message));
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {
             return BadRequest(ApiResponse<ConsultationDto>.ErrorResult(ex.Message));
         }

@@ -66,8 +66,7 @@ sequenceDiagram
         IAM->>IAM: Hash password (BCrypt)
         IAM->>DB: INSERT INTO iam.users
         DB-->>IAM: userId (created)
-        IAM->>DB: INSERT INTO iam.verification_codes<br/>(code 6 digits, 5 min TTL)
-        IAM-->>GW: 201 {userId, message}
+        IAM-->>GW: 200 {user}
         GW-->>U: Registration success
     end
 ```
@@ -402,50 +401,42 @@ sequenceDiagram
     participant GW as Gateway
     participant IAM as IAM Service
     participant DB as PostgreSQL (iam)
-    participant SMTP as SMTP (Gmail)
+    participant SMTP as SMTP
 
     rect rgb(245,245,245)
         Note over U,SMTP: STEP 1 — Forgot Password
         U->>GW: POST /api/auth/forgot-password<br/>{email}
-        GW->>IAM: route → AuthController
-        IAM->>IAM: Validate email format
-        IAM->>DB: SELECT user WHERE email
-        alt Không tìm thấy user (hoặc đã verified=false)
-            IAM-->>GW: 200 OK (mask email để tránh enumeration)
-            GW-->>U: 200 OK
-        else Tìm thấy user
-            IAM->>IAM: Check rate-limit<br/>(max 5 lần / 15 phút qua ResetAttempts)
-            alt Đã quá rate-limit
-                IAM-->>GW: 429 Too Many Requests
-                GW-->>U: 429 "Thử lại sau X phút"
-            else Còn lượt
-                IAM->>IAM: Generate reset token<br/>(RandomNumberGenerator + base64url)
-                IAM->>IAM: Hash token (SHA256)
-                IAM->>DB: INSERT password_reset_codes<br/>(hashedToken, userId, expiresAt=now+15')
-                IAM->>SMTP: Send email với link<br/>https://app/reset?token=...
-                SMTP-->>U: 📧 Email reset link
-                IAM-->>GW: 200 OK
-                GW-->>U: 200 OK "Đã gửi email"
+        alt Quá 10 request / phút từ cùng IP
+            GW-->>U: 429 Too Many Requests
+        else Còn lượt
+            GW->>IAM: route → AuthController
+            IAM->>DB: SELECT user WHERE email
+            opt User tồn tại và chưa được gửi mã trong 1 phút qua
+                IAM->>DB: UPDATE các mã cũ SET IsUsed=true
+                IAM->>DB: INSERT VerificationCodes<br/>(mã 6 số, ExpiredAt=now+5')
+                IAM-)SMTP: Gửi mã (chạy nền)
+                SMTP-->>U: 📧 Mã xác nhận
             end
+            IAM-->>GW: 200 OK (giống nhau dù email có tồn tại hay không)
+            GW-->>U: 200 OK
         end
     end
 
     rect rgb(245,245,245)
         Note over U,SMTP: STEP 2 — Reset Password
-        U->>GW: POST /api/auth/reset-password<br/>{token, newPassword}
+        U->>GW: POST /api/auth/reset-password<br/>{email, code, newPassword}
         GW->>IAM: route
-        IAM->>IAM: Hash token (SHA256)
-        IAM->>DB: SELECT reset_code WHERE hash<br/>AND used=false AND expiresAt>now
-        alt Token invalid / hết hạn / đã dùng
-            IAM-->>GW: 400 BadRequest
-            GW-->>U: 400 "Token không hợp lệ"
-        else Token hợp lệ
-            IAM->>IAM: BCrypt.Hash(newPassword, workFactor=11)
-            IAM->>DB: UPDATE user SET passwordHash
-            IAM->>DB: UPDATE reset_code SET used=true
-            IAM->>DB: DELETE refresh_tokens cũ<br/>(force logout tất cả thiết bị)
+        IAM->>DB: SELECT mã còn hiệu lực
+        IAM->>DB: UPDATE FailedAttempts + 1<br/>WHERE FailedAttempts < 5
+        alt Email không tồn tại / mã sai / hết hạn / hết lượt
+            IAM-->>GW: 400 "Invalid or expired verification code"
+            GW-->>U: 400
+        else Mã đúng
+            IAM->>DB: UPDATE mã SET IsUsed=true
+            IAM->>DB: UPDATE user SET PasswordHash (BCrypt)
+            IAM->>DB: UPDATE RefreshTokens SET IsRevoked=true<br/>(đăng xuất mọi thiết bị)
             IAM-->>GW: 200 OK
-            GW-->>U: 200 OK "Đổi mật khẩu thành công"
+            GW-->>U: 200 OK
         end
     end
 ```
@@ -454,40 +445,7 @@ sequenceDiagram
 
 ## 14. Resend Verification Code
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor U as User (chưa verify email)
-    participant GW as Gateway
-    participant IAM as IAM Service
-    participant DB as PostgreSQL (iam)
-    participant SMTP as SMTP
-
-    U->>GW: POST /api/auth/resend-verification<br/>{email}
-    GW->>IAM: route → AuthController
-    IAM->>DB: SELECT user WHERE email
-    alt User không tồn tại
-        IAM-->>GW: 200 OK (mask)
-        GW-->>U: 200 OK
-    else User đã verified=true
-        IAM-->>GW: 400 "Email đã được xác thực"
-        GW-->>U: 400
-    else User tồn tại & chưa verified
-        IAM->>IAM: Rate-limit: max 3 lần / 10 phút
-        alt Quá rate-limit
-            IAM-->>GW: 429 Too Many Requests
-            GW-->>U: 429
-        else Còn lượt
-            IAM->>IAM: Generate 6-digit OTP
-            IAM->>DB: DELETE codes cũ của user
-            IAM->>DB: INSERT verification_codes<br/>(userId, otp, expiresAt=now+10')
-            IAM->>SMTP: Send "Mã xác thực của bạn là XXXXXX"
-            SMTP-->>U: 📧 Email OTP
-            IAM-->>GW: 200 OK
-            GW-->>U: 200 OK "Đã gửi lại mã"
-        end
-    end
-```
+`POST /api/auth/resend-verification-code` gửi lại mã đặt lại mật khẩu. Luồng xử lý giống hệt STEP 1 của mục 13.
 
 ---
 
@@ -682,29 +640,18 @@ sequenceDiagram
     participant IAM as IAM Service
     participant Core as Core Service<br/>(SignalR Hub)
 
-    rect rgb(245,245,245)
-        Note over Client,Core: VẤN ĐỀ
-        Note over Client,Core: SignalR WebSocket KHÔNG gửi được<br/>Authorization Header (browser limitation)
-        Note over Client,Core: → Gateway middleware chuyển đổi
-    end
+    Note over Client,Core: Trình duyệt không gửi được Authorization header<br/>khi mở WebSocket, nên JWT nằm trong query string
 
     Client->>GW: GET /hubs/chat?access_token={JWT}<br/>Upgrade: websocket
-    GW->>GW: Middleware "UseJwtTokenFromQuery":<br/>đọc access_token từ query string
-    alt Không có token hoặc invalid
-        GW-->>Client: 401 Unauthorized
-    else Có token hợp lệ
-        GW->>GW: Validate JWT (issuer, audience,<br/>signature, expiry)
-        GW->>GW: Attach ClaimsPrincipal vào<br/>HttpContext.User
-        GW->>GW: Ghi đè Authorization header<br/>trước khi proxy xuống downstream
-        GW->>Core: WebSocket forwarded tới<br/>SignalR Hub :5005
-        Core->>Core: JwtBearerMiddleware nhận token<br/>(từ header đã ghi đè)
-        Core->>Core: SignalR OnMessageReceived:<br/>đọc token từ query string<br/>(cho WebSocket frame đầu tiên)
-        Core-->>Client: 101 Switching Protocols<br/>(WebSocket handshake complete)
-        Core-->>Client: Handshake Response:<br/>{"protocol":"chatHub"}
-        Note over Client,Core: Sau bước này, tất cả messages<br/>truyền qua WebSocket binary frame
+    GW->>Core: Chuyển tiếp WebSocket tới :5005
+    Core->>Core: OnMessageReceived: đọc access_token<br/>(chỉ với đường dẫn /hubs)
+    alt JWT không hợp lệ hoặc hết hạn
+        Core-->>Client: 401 Unauthorized
+    else JWT hợp lệ
+        Core-->>Client: 101 Switching Protocols
     end
 
-    Note over Client,Core: Áp dụng tương tự cho:<br/>/hubs/notification<br/>/hubs/consultation (nếu có)
+    Note over Client,Core: Áp dụng tương tự cho /hubs/notification
 ```
 
 ---
@@ -1047,42 +994,19 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    subgraph API["API Layer :52020"]
-        GatewayCtrl["GatewayController<br/>GET /api/health<br/>GET /api/test<br/>GET /api/routes"]
-        Ocelot["Ocelot Middleware<br/>(route config:<br/>ocelot.json / ocelot.local.json)"]
-        JWT2Query["Middleware:<br/>JWT → ?access_token=<br/>(cho WebSocket)"]
+    Client["Client"] --> Cors
+    subgraph API["PlantCare.Gateway.Api :52020"]
+        Cors["CORS<br/>(Cors:AllowedOrigins)"]
+        Limit["Rate limiter<br/>(đăng nhập, chatbot — theo IP)"]
+        GatewayCtrl["GatewayController<br/>GET /api/health"]
+        Ocelot["Ocelot<br/>(ocelot.json / ocelot.local.json)"]
     end
-
-    subgraph INFRA["Infrastructure Layer"]
-        GWService["GatewayService<br/>(IGatewayService)"]
-        GWResponse["GatewayResponse"]
-        HttpClients["HttpClientFactory<br/>iam-service :5004<br/>core-service :5005<br/>ai-service :5006"]
-    end
-
-    subgraph DOM["Domain Layer"]
-        GWDomain["PlantCare.Gateway.Domain<br/>(placeholder)"]
-    end
-
-    subgraph APP["Application Layer"]
-        GWApp["PlantCare.Gateway.Application<br/>(placeholder)"]
-    end
-
-    Nginx["Nginx<br/>(nginx.conf<br/>fallback route)"]
-
-    %% Flow
-    Client["Client"] --> Nginx
-    Nginx --> GatewayCtrl
-    Client -.direct.-> GatewayCtrl
-    GatewayCtrl --> Ocelot
-    Ocelot --> JWT2Query
-    JWT2Query --> GWService
-    GWService --> GWResponse
-    GWService --> HttpClients
-    HttpClients --> IAM[("IAM :5004")]
-    HttpClients --> Core[("Core :5005")]
-    HttpClients --> AI[("AI :5006")]
-    HttpClients --> WSChat[("WS /hubs/chat")]
-    HttpClients --> WSNotif[("WS /hubs/notification")]
+    Cors --> Limit
+    Limit --> GatewayCtrl
+    Limit --> Ocelot
+    Ocelot --> IAM[("IAM :5004")]
+    Ocelot --> Core[("Core :5005<br/>REST + WebSocket /hubs")]
+    Ocelot --> AI[("AI :5006")]
 ```
 
 ---
@@ -1096,7 +1020,7 @@ flowchart LR
     subgraph IAM_SCHEMA["Schema: iam"]
         Users["Users<br/>PK: Id<br/>FullName, Email(UQ),<br/>PasswordHash, AvatarUrl,<br/>IsActive, Role,<br/>CreatedAt, UpdatedAt"]
         RefreshTokens["RefreshTokens<br/>PK: Id<br/>UserId(FK), Token(UQ),<br/>ExpiredAt, IsRevoked,<br/>CreatedAt"]
-        VerificationCodes["VerificationCodes<br/>PK: Id<br/>UserId(FK), Code,<br/>Type, ExpiredAt,<br/>IsUsed, FailedAttempts,<br/>LockedUntil"]
+        VerificationCodes["VerificationCodes<br/>PK: Id<br/>UserId(FK), Code,<br/>Type, ExpiredAt,<br/>IsUsed, FailedAttempts"]
         Users -- "1..* RefreshTokens" --> RefreshTokens
         Users -- "1..* VerificationCodes" --> VerificationCodes
     end

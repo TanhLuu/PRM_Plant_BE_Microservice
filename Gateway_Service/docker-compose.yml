@@ -30,7 +30,8 @@ services:
     container_name: core-service
     environment:
       - ASPNETCORE_URLS=http://+:5005
-      - ConnectionStrings__DefaultConnection=Host=host.docker.internal;Database=plantcare_db;Username=postgres;Password=12345;Search Path=core,public
+      - ConnectionStrings__DefaultConnection=Host=host.docker.internal;Database=plantcare_db;Username=postgres;Password=${POSTGRES_PASSWORD:?};Search Path=core,public
+      - Jwt__Key=${Jwt__Key:?}
     networks:
       - plant-network
     restart: unless-stopped
@@ -40,7 +41,8 @@ services:
     container_name: ai-api
     environment:
       - ASPNETCORE_URLS=http://+:5006
-      - ConnectionStrings__DefaultConnection=Host=host.docker.internal;Database=plantcare_db;Username=postgres;Password=12345;Search Path=ai,public
+      - ConnectionStrings__DefaultConnection=Host=host.docker.internal;Database=plantcare_db;Username=postgres;Password=${POSTGRES_PASSWORD:?};Search Path=ai,public
+      - Jwt__Key=${Jwt__Key:?}
     networks:
       - plant-network
     restart: unless-stopped

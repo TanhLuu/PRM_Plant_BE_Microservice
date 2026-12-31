@@ -1,91 +1,65 @@
-using System.Security.Cryptography.X509Certificates;
+using System.Threading.RateLimiting;
 using Ocelot.DependencyInjection;
 using Ocelot.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Load Ocelot configuration - use local config for development
-var configFile = builder.Environment.IsDevelopment() ? "ocelot.local.json" : "ocelot.json";
-builder.Configuration.AddJsonFile(configFile, optional: false, reloadOnChange: true);
+// ocelot.json uses the Docker service names, ocelot.local.json uses localhost.
+var ocelotFile = builder.Environment.IsDevelopment() ? "ocelot.local.json" : "ocelot.json";
+builder.Configuration.AddJsonFile(ocelotFile, optional: false, reloadOnChange: true);
+builder.Configuration.AddEnvironmentVariables();
 
-// Http Client với SSL bypass
-builder.Services.AddHttpClient("iam-service", client =>
-{
-    client.BaseAddress = new Uri("http://localhost:5004");
-    client.DefaultRequestHeaders.Add("Accept", "application/json");
-}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
-{
-    ServerCertificateCustomValidationCallback = (_, _, _, _) => true
-});
-
-builder.Services.AddHttpClient("ai-service", client =>
-{
-    client.BaseAddress = new Uri("http://localhost:5006");
-    client.DefaultRequestHeaders.Add("Accept", "application/json");
-}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
-{
-    ServerCertificateCustomValidationCallback = (_, _, _, _) => true
-});
-
-builder.Services.AddHttpClient("core-service", client =>
-{
-    client.BaseAddress = new Uri("http://localhost:5005");
-    client.DefaultRequestHeaders.Add("Accept", "application/json");
-}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
-{
-    ServerCertificateCustomValidationCallback = (_, _, _, _) => true
-});
-
-// Ocelot
 builder.Services.AddOcelot();
-
-// Services
 builder.Services.AddControllers();
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen(c => c.SwaggerDoc("v1", new() { Title = "PlantCare Gateway", Version = "v1" }));
 
-// CORS
-builder.Services.AddCors(options =>
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
+    policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
+
+// The gateway is the only public entry point, so it is where the client's address is known.
+var authPerMinute = builder.Configuration.GetValue("RateLimiting:AuthPerMinute", 10);
+var aiPerMinute = builder.Configuration.GetValue("RateLimiting:AiPerMinute", 20);
+builder.Services.AddRateLimiter(options =>
 {
-    options.AddPolicy("AllowAll", policy => policy.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader());
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+    {
+        var path = context.Request.Path;
+        var address = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+        // Refreshing and logging out need a valid refresh token and happen in normal use.
+        if (HttpMethods.IsPost(context.Request.Method) && path.StartsWithSegments("/api/auth", out var action) &&
+            !action.StartsWithSegments("/refresh") && !action.StartsWithSegments("/logout"))
+            return PerMinute($"auth:{address}", authPerMinute);
+
+        if (HttpMethods.IsPost(context.Request.Method) && path.StartsWithSegments("/api/ai-assistant"))
+            return PerMinute($"ai:{address}", aiPerMinute);
+
+        return RateLimitPartition.GetNoLimiter(string.Empty);
+    });
 });
 
 var app = builder.Build();
 
-if (app.Environment.IsDevelopment())
-{
-    app.UseSwagger();
-    app.UseSwaggerUI();
-}
-
-app.UseCors("AllowAll");
-
-app.Use(async (context, next) =>
-{
-    var path = context.Request.Path.Value;
-    if (path != null && (path.Contains("/hubs/chat", StringComparison.OrdinalIgnoreCase) || 
-                         path.Contains("/hubs/notification", StringComparison.OrdinalIgnoreCase)))
-    {
-        if (context.Request.Headers.TryGetValue("Authorization", out var authHeader))
-        {
-            var token = authHeader.ToString().Replace("Bearer ", "", StringComparison.OrdinalIgnoreCase).Trim();
-            if (!string.IsNullOrEmpty(token))
-            {
-                var queryString = context.Request.QueryString.Value ?? "";
-                if (!queryString.Contains("access_token=", StringComparison.OrdinalIgnoreCase))
-                {
-                    var prefix = string.IsNullOrEmpty(queryString) ? "?" : queryString + "&";
-                    context.Request.QueryString = new QueryString($"{prefix}access_token={Uri.EscapeDataString(token)}");
-                }
-            }
-        }
-    }
-    await next();
-});
-
+app.UseCors();
+app.UseRateLimiter();
+app.UseRouting();
 app.UseWebSockets();
-app.UseOcelot().Wait();
+
 app.MapControllers();
 
-Console.WriteLine("Gateway running on http://localhost:52020");
+// Everything the gateway does not answer itself is forwarded to a service.
+app.MapWhen(
+    context => context.GetEndpoint() is null,
+    forwarded => forwarded.UseOcelot().GetAwaiter().GetResult());
+
 app.Run();
+
+static RateLimitPartition<string> PerMinute(string key, int permits) =>
+    RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+    {
+        PermitLimit = permits,
+        Window = TimeSpan.FromMinutes(1)
+    });
+
+public partial class Program;

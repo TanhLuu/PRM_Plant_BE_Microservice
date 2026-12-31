@@ -18,7 +18,7 @@ namespace PlantCare.IAM.Infrastructure.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("iam")
-                .HasAnnotation("ProductVersion", "8.0.0")
+                .HasAnnotation("ProductVersion", "8.0.11")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -104,41 +104,6 @@ namespace PlantCare.IAM.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("Users", "iam");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1L,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Email = "admin@plantcare.com",
-                            FullName = "Admin User",
-                            IsActive = true,
-                            IsDeleted = false,
-                            PasswordHash = "$2a$11$R8UEaYHhw8B7VWgP77vAN.jY6ZfZBeKprnPfazdU9WaFpBMBWgBoq",
-                            Role = "Admin"
-                        },
-                        new
-                        {
-                            Id = 2L,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Email = "expert@plantcare.com",
-                            FullName = "Expert User",
-                            IsActive = true,
-                            IsDeleted = false,
-                            PasswordHash = "$2a$11$mviH.1L5PHOhaj2TADNx6urFu.vk7Y9iVMd/TtpIwGrH04cdWVE3u",
-                            Role = "Expert"
-                        },
-                        new
-                        {
-                            Id = 3L,
-                            CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Email = "user@plantcare.com",
-                            FullName = "Regular User",
-                            IsActive = true,
-                            IsDeleted = false,
-                            PasswordHash = "$2a$11$BNZ3qEZQJePuZ1YTNMJs4OiHuKnTQLKwv3Pb6dNPfYXi5Xm.min.e",
-                            Role = "User"
-                        });
                 });
 
             modelBuilder.Entity("PlantCare.IAM.Domain.Entities.VerificationCode", b =>
@@ -165,9 +130,6 @@ namespace PlantCare.IAM.Infrastructure.Migrations
 
                     b.Property<bool>("IsUsed")
                         .HasColumnType("boolean");
-
-                    b.Property<DateTime?>("LockedUntil")
-                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Type")
                         .IsRequired()

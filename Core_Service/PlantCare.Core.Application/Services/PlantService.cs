@@ -20,6 +20,12 @@ public class PlantService : IPlantService
         return plant != null ? MapToDto(plant) : null;
     }
 
+    public async Task<PlantDto> GetForUserAsync(long userId, long plantId)
+    {
+        await _unitOfWork.GetReadablePlantAsync(userId, plantId);
+        return MapToDto((await _unitOfWork.Plants.GetByIdWithDetailsAsync(plantId))!);
+    }
+
     public async Task<IEnumerable<PlantDto>> GetByUserIdAsync(long userId)
     {
         var plants = await _unitOfWork.Plants.GetByUserIdAsync(userId);
@@ -70,12 +76,7 @@ public class PlantService : IPlantService
 
     public async Task<PlantDto> UpdateAsync(long userId, long plantId, UpdatePlantRequest request)
     {
-        var plant = await _unitOfWork.Plants.GetByIdAsync(plantId);
-        if (plant == null)
-            throw new InvalidOperationException("Plant not found");
-
-        if (plant.UserId != userId)
-            throw new UnauthorizedAccessException("You don't have permission to update this plant");
+        var plant = await _unitOfWork.GetOwnedPlantAsync(userId, plantId);
 
         if (!string.IsNullOrEmpty(request.PlantName)) plant.PlantName = request.PlantName;
         if (request.SpeciesId.HasValue) plant.SpeciesId = request.SpeciesId;
@@ -98,12 +99,7 @@ public class PlantService : IPlantService
 
     public async Task DeleteAsync(long userId, long plantId)
     {
-        var plant = await _unitOfWork.Plants.GetByIdAsync(plantId);
-        if (plant == null)
-            throw new InvalidOperationException("Plant not found");
-
-        if (plant.UserId != userId)
-            throw new UnauthorizedAccessException("You don't have permission to delete this plant");
+        var plant = await _unitOfWork.GetOwnedPlantAsync(userId, plantId);
 
         await _unitOfWork.Plants.DeleteAsync(plantId);
         await _unitOfWork.SaveChangesAsync();

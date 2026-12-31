@@ -13,10 +13,13 @@ namespace PlantCare.Core.Api.Extensions;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddCoreServices(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddCoreServices(
+        this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
     {
         services.AddDbContext<CoreDbContext>(options =>
-            options.UseNpgsql(configuration.GetConnectionString("DefaultConnection")));
+            options.UseNpgsql(
+                configuration.GetConnectionString("DefaultConnection"),
+                npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", CoreDbContext.Schema)));
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
@@ -31,8 +34,8 @@ public static class DependencyInjection
 
         services.AddSignalR(options =>
         {
-            options.EnableDetailedErrors = true;
-            options.MaximumReceiveMessageSize = 1024 * 1024 * 10; // 10MB
+            options.EnableDetailedErrors = environment.IsDevelopment();
+            options.MaximumReceiveMessageSize = 1024 * 1024 * 10; // The mobile app sends images inside messages.
         })
         .AddJsonProtocol(options =>
         {

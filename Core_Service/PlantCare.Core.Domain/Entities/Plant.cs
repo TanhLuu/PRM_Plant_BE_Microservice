@@ -14,7 +14,6 @@ public class Plant : AuditableEntity
     public DateTime? NextWateringAt { get; set; }
     public string? ImageUrl { get; set; }
     public string? Notes { get; set; }
-    public bool IsDeleted { get; set; } = false;
     public DateTime? DeletedAt { get; set; }
     
     public virtual PlantSpecies? Species { get; set; }

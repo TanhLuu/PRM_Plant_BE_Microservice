@@ -44,10 +44,6 @@ public class ChatsController : ControllerBase
             var messages = await _chatService.GetChatHistoryAsync(userId.Value, consultationId, page, pageSize);
             return Ok(ApiResponse<IEnumerable<ChatMessageDto>>.SuccessResult(messages));
         }
-        catch (UnauthorizedAccessException ex)
-        {
-            return Forbid(ex.Message);
-        }
         catch (InvalidOperationException ex)
         {
             return NotFound(ApiResponse<IEnumerable<ChatMessageDto>>.ErrorResult(ex.Message));
@@ -65,7 +61,7 @@ public class ChatsController : ControllerBase
         if (userId == null) return Unauthorized();
 
         await _chatService.MarkAsReadAsync(consultationId, userId.Value);
-        return Ok(ApiResponse<object>.SuccessResult(null, "Messages marked as read."));
+        return Ok(ApiResponse<object>.SuccessResult(null!, "Messages marked as read."));
     }
 
     private long? GetCurrentUserId()

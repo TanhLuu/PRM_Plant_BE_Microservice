@@ -82,7 +82,7 @@ public class OcelotConfigurationTests
         var hostAndPorts = authRoute.GetProperty("DownstreamHostAndPorts");
         var host = hostAndPorts.EnumerateArray().First();
         
-        Assert.Equal("host.docker.internal", host.GetProperty("Host").GetString());
+        Assert.Equal("iam-service", host.GetProperty("Host").GetString());
         Assert.Equal(5004, host.GetProperty("Port").GetInt32());
     }
 
@@ -100,7 +100,7 @@ public class OcelotConfigurationTests
         var hostAndPorts = usersRoute.GetProperty("DownstreamHostAndPorts");
         var host = hostAndPorts.EnumerateArray().First();
         
-        Assert.Equal("host.docker.internal", host.GetProperty("Host").GetString());
+        Assert.Equal("iam-service", host.GetProperty("Host").GetString());
         Assert.Equal(5004, host.GetProperty("Port").GetInt32());
     }
 
@@ -118,7 +118,7 @@ public class OcelotConfigurationTests
         var hostAndPorts = adminRoute.GetProperty("DownstreamHostAndPorts");
         var host = hostAndPorts.EnumerateArray().First();
         
-        Assert.Equal("host.docker.internal", host.GetProperty("Host").GetString());
+        Assert.Equal("core-service", host.GetProperty("Host").GetString());
         Assert.Equal(5005, host.GetProperty("Port").GetInt32());
     }
 
@@ -136,7 +136,7 @@ public class OcelotConfigurationTests
         var hostAndPorts = defaultRoute.GetProperty("DownstreamHostAndPorts");
         var host = hostAndPorts.EnumerateArray().First();
         
-        Assert.Equal("host.docker.internal", host.GetProperty("Host").GetString());
+        Assert.Equal("core-service", host.GetProperty("Host").GetString());
         Assert.Equal(5005, host.GetProperty("Port").GetInt32());
     }
 

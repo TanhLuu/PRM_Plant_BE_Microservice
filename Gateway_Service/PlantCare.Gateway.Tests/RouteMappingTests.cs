@@ -17,13 +17,13 @@ public class RouteMappingTests
     }
 
     [Theory]
-    [InlineData("/api/auth/login", "host.docker.internal", 5004)]
-    [InlineData("/api/auth/register", "host.docker.internal", 5004)]
-    [InlineData("/api/auth/refresh", "host.docker.internal", 5004)]
-    [InlineData("/api/Users/profile", "host.docker.internal", 5004)]
-    [InlineData("/api/plants", "host.docker.internal", 5005)]
-    [InlineData("/api/species", "host.docker.internal", 5005)]
-    [InlineData("/api/consultations", "host.docker.internal", 5005)]
+    [InlineData("/api/auth/login", "iam-service", 5004)]
+    [InlineData("/api/auth/register", "iam-service", 5004)]
+    [InlineData("/api/auth/refresh", "iam-service", 5004)]
+    [InlineData("/api/Users/profile", "iam-service", 5004)]
+    [InlineData("/api/plants", "core-service", 5005)]
+    [InlineData("/api/species", "core-service", 5005)]
+    [InlineData("/api/consultations", "core-service", 5005)]
     public void Route_ShouldMapToCorrectService(string upstreamPath, string expectedHost, int expectedPort)
     {
         var json = File.ReadAllText(_ocelotConfigPath);

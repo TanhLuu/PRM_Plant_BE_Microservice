@@ -1,3 +1,4 @@
+using PlantCare.Shared.Common;
 using Xunit;
 using Moq;
 using FluentAssertions;
@@ -228,17 +229,13 @@ public class NotificationServiceTests
     #region MarkAsReadAsync Tests
 
     [Fact]
-    public async Task MarkAsReadAsync_CallsRepositoryMarkAsRead()
+    public async Task MarkAsReadAsync_MarksOnlyTheUsersOwnNotification()
     {
-        // Arrange
-        long notificationId = 1;
+        _notificationRepoMock.Setup(r => r.MarkAsReadAsync(1, 10)).ReturnsAsync(true);
 
-        // Act
-        await _sut.MarkAsReadAsync(notificationId);
+        await _sut.MarkAsReadAsync(1, 10);
 
-        // Assert
-        _notificationRepoMock.Verify(r => r.MarkAsReadAsync(notificationId), Times.Once);
-        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(), Times.Once);
+        await Assert.ThrowsAsync<NotFoundException>(() => _sut.MarkAsReadAsync(2, 10));
     }
 
     #endregion

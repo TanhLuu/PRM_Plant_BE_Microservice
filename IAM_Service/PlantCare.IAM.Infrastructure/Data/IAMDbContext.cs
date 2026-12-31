@@ -5,6 +5,8 @@ namespace PlantCare.IAM.Infrastructure.Data;
 
 public class IAMDbContext : DbContext
 {
+    public const string Schema = "iam";
+
     public IAMDbContext(DbContextOptions<IAMDbContext> options) : base(options)
     {
     }
@@ -18,7 +20,7 @@ public class IAMDbContext : DbContext
         base.OnModelCreating(modelBuilder);
         
         // Use iam schema
-        modelBuilder.HasDefaultSchema("iam");
+        modelBuilder.HasDefaultSchema(Schema);
 
         modelBuilder.Entity<User>(entity =>
         {
@@ -58,39 +60,5 @@ public class IAMDbContext : DbContext
                   .OnDelete(DeleteBehavior.Cascade);
             entity.HasIndex(e => new { e.UserId, e.Type, e.Code });
         });
-
-        // Seed data
-        modelBuilder.Entity<User>().HasData(
-            new User
-            {
-                Id = 1,
-                FullName = "Admin User",
-                Email = "admin@plantcare.com",
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword("Admin123!"),
-                Role = Shared.Domain.Enums.UserRole.Admin,
-                IsActive = true,
-                CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc)
-            },
-            new User
-            {
-                Id = 2,
-                FullName = "Expert User",
-                Email = "expert@plantcare.com",
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword("Expert123!"),
-                Role = Shared.Domain.Enums.UserRole.Expert,
-                IsActive = true,
-                CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc)
-            },
-            new User
-            {
-                Id = 3,
-                FullName = "Regular User",
-                Email = "user@plantcare.com",
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword("User123!"),
-                Role = Shared.Domain.Enums.UserRole.User,
-                IsActive = true,
-                CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc)
-            }
-        );
     }
 }

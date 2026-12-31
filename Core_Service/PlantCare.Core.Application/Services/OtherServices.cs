@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+using PlantCare.Shared.Common;
 using System.Linq;
 using PlantCare.Core.Application.DTOs;
 using PlantCare.Core.Application.Interfaces;
@@ -11,9 +13,15 @@ public class ConsultationService : IConsultationService
     private readonly IUnitOfWork _unitOfWork;
     private readonly INotificationService _notificationService;
     private readonly IIAMGrpcClient _iamGrpcClient;
+    private readonly ILogger<ConsultationService> _logger;
 
-    public ConsultationService(IUnitOfWork unitOfWork, INotificationService notificationService, IIAMGrpcClient iamGrpcClient)
+    public ConsultationService(
+        IUnitOfWork unitOfWork,
+        INotificationService notificationService,
+        IIAMGrpcClient iamGrpcClient,
+        ILogger<ConsultationService> logger)
     {
+        _logger = logger;
         _unitOfWork = unitOfWork;
         _notificationService = notificationService;
         _iamGrpcClient = iamGrpcClient;
@@ -23,7 +31,7 @@ public class ConsultationService : IConsultationService
     {
         // 1. Kiểm tra cây trồng hợp lệ và thuộc sở hữu của người dùng
         var plant = await _unitOfWork.Plants.GetByIdAsync(request.PlantId);
-        if (plant == null || plant.UserId != userId)
+        if (plant == null || plant.IsDeleted || plant.UserId != userId)
         {
             throw new InvalidOperationException("Cây trồng không tồn tại hoặc không thuộc quyền sở hữu của bạn.");
         }
@@ -67,10 +75,14 @@ public class ConsultationService : IConsultationService
         return dtos;
     }
 
-    public async Task<ConsultationDto?> GetByIdAsync(long id)
+    public async Task<ConsultationDto> GetForUserAsync(long userId, bool isAdmin, long id)
     {
         var consultation = await _unitOfWork.Consultations.GetByIdAsync(id);
-        return consultation != null ? await MapToDtoAsync(consultation) : null;
+        if (consultation == null ||
+            (!isAdmin && consultation.UserId != userId && consultation.ExpertId != userId))
+            throw new NotFoundException("Consultation not found");
+
+        return await MapToDtoAsync(consultation);
     }
 
     public async Task<IEnumerable<ConsultationDto>> GetAllConsultationsAsync()
@@ -104,6 +116,9 @@ public class ConsultationService : IConsultationService
         if (consultation == null)
             throw new InvalidOperationException("Consultation request not found");
 
+        // A request addressed to one expert cannot be taken by another.
+        if (consultation.ExpertId.HasValue && consultation.ExpertId != expertId)
+            throw new UnauthorizedAccessException("You are not assigned to this consultation");
         if (consultation.Status != ConsultationStatus.Pending)
             throw new InvalidOperationException("Request is not pending");
 
@@ -129,7 +144,7 @@ public class ConsultationService : IConsultationService
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"[AcceptRequest] Failed to send notification for consultation {requestId}: {ex.Message}");
+            _logger.LogWarning(ex, "Could not notify about accepted consultation {ConsultationId}", requestId);
         }
 
         return await MapToDtoAsync(consultation);
@@ -143,6 +158,8 @@ public class ConsultationService : IConsultationService
 
         if (consultation.ExpertId != expertId)
             throw new UnauthorizedAccessException("You are not assigned to this consultation");
+        if (consultation.Status is ConsultationStatus.Completed or ConsultationStatus.Rejected)
+            throw new InvalidOperationException("This consultation is already closed");
 
         if (!Enum.TryParse<ConsultationStatus>(response.Status, true, out var parsedStatus))
             throw new InvalidOperationException("Trạng thái không hợp lệ.");
@@ -198,7 +215,7 @@ public class ConsultationService : IConsultationService
         catch (Exception ex)
         {
             // Log but do not propagate — consultation is already saved
-            Console.Error.WriteLine($"[CompleteRequest] Failed to send notification for consultation {requestId}: {ex.Message}");
+            _logger.LogWarning(ex, "Could not notify about closed consultation {ConsultationId}", requestId);
         }
 
         return await MapToDtoAsync(consultation);
@@ -230,49 +247,30 @@ public class ConsultationService : IConsultationService
             CreatedAt = request.CreatedAt
         };
 
-        try
+        var plant = await _unitOfWork.Plants.GetByIdAsync(request.PlantId);
+        if (plant != null)
         {
-            var plant = await _unitOfWork.Plants.GetByIdAsync(request.PlantId);
-            if (plant != null)
-            {
-                dto.PlantName = plant.PlantName;
-            }
+            dto.PlantName = plant.PlantName;
         }
-        catch { }
 
-        try
+        var user = await _iamGrpcClient.GetUserByIdAsync(request.UserId);
+        if (user != null)
         {
-            var user = await _iamGrpcClient.GetUserByIdAsync(request.UserId);
-            if (user != null)
-            {
-                dto.UserName = user.FullName;
-            }
+            dto.UserName = user.FullName;
         }
-        catch { }
 
         if (request.ExpertId.HasValue)
         {
-            try
-            {
-                var expert = await _iamGrpcClient.GetUserByIdAsync(request.ExpertId.Value);
-                if (expert != null)
-                {
-                    dto.ExpertName = expert.FullName;
-                }
-            }
-            catch { }
+            var expert = await _iamGrpcClient.GetUserByIdAsync(request.ExpertId.Value);
+            dto.ExpertName = expert?.FullName;
         }
 
-        try
+        var rating = await _unitOfWork.ExpertRatings.GetByConsultationRequestIdAsync(request.Id);
+        if (rating != null)
         {
-            var rating = await _unitOfWork.ExpertRatings.GetByConsultationRequestIdAsync(request.Id);
-            if (rating != null)
-            {
-                dto.RatingScore = rating.RatingScore;
-                dto.RatingComment = rating.Comment;
-            }
+            dto.RatingScore = rating.RatingScore;
+            dto.RatingComment = rating.Comment;
         }
-        catch { }
 
         return dto;
     }
@@ -333,10 +331,10 @@ public class NotificationService : INotificationService
         return dto;
     }
 
-    public async Task MarkAsReadAsync(long id)
+    public async Task MarkAsReadAsync(long userId, long id)
     {
-        await _unitOfWork.Notifications.MarkAsReadAsync(id);
-        await _unitOfWork.SaveChangesAsync();
+        if (!await _unitOfWork.Notifications.MarkAsReadAsync(userId, id))
+            throw new NotFoundException("Notification not found");
     }
 
     public async Task MarkAllAsReadAsync(long userId)

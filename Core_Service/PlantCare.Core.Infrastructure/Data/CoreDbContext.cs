@@ -6,6 +6,8 @@ namespace PlantCare.Core.Infrastructure.Data;
 
 public class CoreDbContext : DbContext
 {
+    public const string Schema = "core";
+
     public CoreDbContext(DbContextOptions<CoreDbContext> options) : base(options)
     {
     }
@@ -27,7 +29,7 @@ public class CoreDbContext : DbContext
         base.OnModelCreating(modelBuilder);
 
         // Use core schema
-        modelBuilder.HasDefaultSchema("core");
+        modelBuilder.HasDefaultSchema(Schema);
 
         modelBuilder.Entity<ExpertProfile>(entity =>
         {
