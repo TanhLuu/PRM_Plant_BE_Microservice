@@ -30,7 +30,7 @@ flowchart LR
 | `AI_Service` | Plant care chatbot with conversation history, using a local Ollama model |
 | `Shared` | Code and gRPC contracts used by several services |
 
-Each service is split into Api, Application, Domain, and Infrastructure projects.
+The IAM, Core, and AI services are split into Api, Application, Domain, and Infrastructure projects; the gateway is a single Api project.
 Sequence, class, and database diagrams are in [docs/PLANT_CARE_DIAGRAMS.md](docs/PLANT_CARE_DIAGRAMS.md) (Vietnamese).
 
 ## Security
