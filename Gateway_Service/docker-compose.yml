@@ -6,17 +6,47 @@ services:
       - "52020:52020"
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
-      - gateway_plant-network
+      - plant-network
+    restart: unless-stopped
+    depends_on:
+      - iam-service
+      - core-service
+      - ai-api
+
+  iam-service:
+    image: ghcr.io/tanhluu/iam-service:latest
+    container_name: iam-service
+    environment:
+      - ASPNETCORE_URLS=http://+:5004
+    networks:
+      - plant-network
+    restart: unless-stopped
+
+  core-service:
+    image: ghcr.io/tanhluu/core-service:latest
+    container_name: core-service
+    environment:
+      - ASPNETCORE_URLS=http://+:5005
+      - ConnectionStrings__DefaultConnection=Host=host.docker.internal;Database=plantcare_db;Username=postgres;Password=${POSTGRES_PASSWORD:?};Search Path=core,public
+      - Jwt__Key=${Jwt__Key:?}
+    networks:
+      - plant-network
     restart: unless-stopped
 
   ai-api:
     image: ghcr.io/tanhluu/ai-service:latest
     container_name: ai-api
+    environment:
+      - ASPNETCORE_URLS=http://+:5006
+      - ConnectionStrings__DefaultConnection=Host=host.docker.internal;Database=plantcare_db;Username=postgres;Password=${POSTGRES_PASSWORD:?};Search Path=ai,public
+      - Jwt__Key=${Jwt__Key:?}
     networks:
-      - gateway_plant-network
+      - plant-network
     restart: unless-stopped
 
 networks:
-  gateway_plant-network:
+  plant-network:
     driver: bridge

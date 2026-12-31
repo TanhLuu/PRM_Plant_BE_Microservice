@@ -4,13 +4,65 @@
   },
   "Routes": [
     {
+      "UpstreamPathTemplate": "/hubs/chat/negotiate",
+      "UpstreamHttpMethod": [ "POST", "OPTIONS" ],
+      "DownstreamPathTemplate": "/hubs/chat/negotiate",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "core-service",
+          "Port": 5005
+        }
+      ],
+      "Priority": 9
+    },
+    {
+      "UpstreamPathTemplate": "/hubs/chat",
+      "UpstreamHttpMethod": [ "GET" ],
+      "DownstreamPathTemplate": "/hubs/chat",
+      "DownstreamScheme": "ws",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "core-service",
+          "Port": 5005
+        }
+      ],
+      "Priority": 9
+    },
+    {
+      "UpstreamPathTemplate": "/hubs/notification/negotiate",
+      "UpstreamHttpMethod": [ "POST", "OPTIONS" ],
+      "DownstreamPathTemplate": "/hubs/notification/negotiate",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "core-service",
+          "Port": 5005
+        }
+      ],
+      "Priority": 9
+    },
+    {
+      "UpstreamPathTemplate": "/hubs/notification",
+      "UpstreamHttpMethod": [ "GET" ],
+      "DownstreamPathTemplate": "/hubs/notification",
+      "DownstreamScheme": "ws",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "core-service",
+          "Port": 5005
+        }
+      ],
+      "Priority": 9
+    },
+    {
       "UpstreamPathTemplate": "/api/auth/{everything}",
       "UpstreamHttpMethod": [ "GET", "POST", "PUT", "DELETE", "PATCH" ],
       "DownstreamPathTemplate": "/api/auth/{everything}",
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "host.docker.internal",
+          "Host": "iam-service",
           "Port": 5004
         }
       ],
@@ -23,7 +75,7 @@
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "host.docker.internal",
+          "Host": "iam-service",
           "Port": 5004
         }
       ],
@@ -36,7 +88,7 @@
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "host.docker.internal",
+          "Host": "core-service",
           "Port": 5005
         }
       ],
@@ -49,7 +101,7 @@
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "host.docker.internal",
+          "Host": "core-service",
           "Port": 5005
         }
       ],
@@ -62,7 +114,7 @@
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "host.docker.internal",
+          "Host": "core-service",
           "Port": 5005
         }
       ],
@@ -75,7 +127,7 @@
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "host.docker.internal",
+          "Host": "core-service",
           "Port": 5005
         }
       ],
@@ -88,7 +140,7 @@
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "host.docker.internal",
+          "Host": "core-service",
           "Port": 5005
         }
       ],
@@ -101,7 +153,7 @@
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "host.docker.internal",
+          "Host": "core-service",
           "Port": 5005
         }
       ],
@@ -114,7 +166,7 @@
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "host.docker.internal",
+          "Host": "core-service",
           "Port": 5005
         }
       ],
@@ -127,7 +179,7 @@
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "host.docker.internal",
+          "Host": "core-service",
           "Port": 5005
         }
       ],
@@ -140,7 +192,7 @@
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "host.docker.internal",
+          "Host": "core-service",
           "Port": 5005
         }
       ],
@@ -153,7 +205,7 @@
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "ai-api",
+          "Host": "ai-service",
           "Port": 5006
         }
       ],
@@ -166,7 +218,7 @@
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "ai-api",
+          "Host": "ai-service",
           "Port": 5006
         }
       ],
@@ -179,7 +231,7 @@
       "DownstreamScheme": "http",
       "DownstreamHostAndPorts": [
         {
-          "Host": "host.docker.internal",
+          "Host": "core-service",
           "Port": 5005
         }
       ],

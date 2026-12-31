@@ -1,3 +1,4 @@
+using PlantCare.Shared.Web;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PlantCare.Core.Application.DTOs;
@@ -46,10 +47,20 @@ public class NotificationsController : ControllerBase
         return Ok(ApiResponse<int>.SuccessResult(count));
     }
 
+    [HttpPost]
+    [Authorize(Roles = "Expert,Admin")]
+    public async Task<ActionResult<ApiResponse<NotificationDto>>> Create([FromBody] CreateNotificationRequest request)
+    {
+        if (!ModelState.IsValid) return BadRequest(ModelState);
+        request.SenderId = User.GetUserId();
+        var dto = await _notificationService.CreateAsync(request);
+        return Ok(ApiResponse<NotificationDto>.SuccessResult(dto, "Notification created"));
+    }
+
     [HttpPut("{id}/read")]
     public async Task<ActionResult> MarkAsRead(long id)
     {
-        await _notificationService.MarkAsReadAsync(id);
+        await _notificationService.MarkAsReadAsync(User.GetUserId(), id);
         return Ok(ApiResponse<object>.SuccessResult(null!, "Notification marked as read"));
     }
 
@@ -60,6 +71,35 @@ public class NotificationsController : ControllerBase
         if (userId == null) return Unauthorized();
         await _notificationService.MarkAllAsReadAsync(userId.Value);
         return Ok(ApiResponse<object>.SuccessResult(null!, "All notifications marked as read"));
+    }
+
+    [HttpDelete("{id}")]
+    public async Task<ActionResult> Delete(long id)
+    {
+        var userId = GetCurrentUserId();
+        if (userId == null) return Unauthorized();
+        try
+        {
+            await _notificationService.DeleteAsync(userId.Value, id);
+            return Ok(ApiResponse<object>.SuccessResult(null!, "Notification deleted"));
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return NotFound(ApiResponse<object>.ErrorResult(ex.Message));
+        }
+    }
+
+    [HttpDelete]
+    public async Task<ActionResult> DeleteAll()
+    {
+        var userId = GetCurrentUserId();
+        if (userId == null) return Unauthorized();
+        await _notificationService.DeleteAllAsync(userId.Value);
+        return Ok(ApiResponse<object>.SuccessResult(null!, "All notifications deleted"));
     }
 
     private long? GetCurrentUserId()

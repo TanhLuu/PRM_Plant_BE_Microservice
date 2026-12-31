@@ -5,48 +5,6 @@ using PlantCare.AI.Infrastructure.Data;
 
 namespace PlantCare.AI.Infrastructure.Repositories;
 
-public class AIAnalysisRepository : IAIAnalysisRepository
-{
-    private readonly AIDbContext _context;
-    private readonly DbSet<AIAnalysis> _dbSet;
-
-    public AIAnalysisRepository(AIDbContext context)
-    {
-        _context = context;
-        _dbSet = context.Set<AIAnalysis>();
-    }
-
-    public async Task<AIAnalysis?> GetByIdAsync(long id)
-    {
-        return await _dbSet.FirstOrDefaultAsync(a => a.Id == id);
-    }
-
-    public async Task<IEnumerable<AIAnalysis>> GetByPlantIdAsync(long plantId)
-    {
-        return await _dbSet.Where(a => a.PlantId == plantId)
-                           .OrderByDescending(a => a.CreatedAt)
-                           .ToListAsync();
-    }
-
-    public async Task<AIAnalysis?> GetLatestByPlantIdAsync(long plantId)
-    {
-        return await _dbSet.Where(a => a.PlantId == plantId)
-                           .OrderByDescending(a => a.CreatedAt)
-                           .FirstOrDefaultAsync();
-    }
-
-    public async Task<AIAnalysis> AddAsync(AIAnalysis analysis)
-    {
-        await _dbSet.AddAsync(analysis);
-        return analysis;
-    }
-
-    public async Task<int> GetTotalTokenUsedAsync()
-    {
-        return await _dbSet.SumAsync(a => a.TokenUsed ?? 0);
-    }
-}
-
 public class ChatHistoryRepository : IChatHistoryRepository
 {
     private readonly AIDbContext _context;
@@ -61,7 +19,7 @@ public class ChatHistoryRepository : IChatHistoryRepository
     public async Task<List<ChatHistory>> GetByUserIdAsync(long userId, int limit = 10)
     {
         return await _dbSet.Where(c => c.UserId == userId)
-                           .OrderByDescending(c => c.CreatedAt)
+                           .OrderByDescending(c => c.CreatedAt).ThenByDescending(c => c.Id)
                            .Take(limit)
                            .ToListAsync();
     }

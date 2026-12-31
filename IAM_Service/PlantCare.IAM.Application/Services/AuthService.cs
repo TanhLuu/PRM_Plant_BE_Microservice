@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using PlantCare.IAM.Application.DTOs.Auth;
 using PlantCare.IAM.Application.DTOs.User;
 using PlantCare.IAM.Application.Interfaces;
@@ -14,16 +15,75 @@ namespace PlantCare.IAM.Application.Services;
 
 public class AuthService : IAuthService
 {
+    // Slightly shorter than the 60-second countdown shown by the clients.
+    private static readonly TimeSpan ResendCooldown = TimeSpan.FromSeconds(55);
+
     private readonly IUnitOfWork _unitOfWork;
     private readonly IConfiguration _configuration;
+    private readonly IEmailService _emailService;
+    private readonly ILogger<AuthService> _logger;
 
     public AuthService(
         IUnitOfWork unitOfWork,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        IEmailService emailService,
+        ILogger<AuthService> logger)
     {
         _unitOfWork = unitOfWork;
         _configuration = configuration;
+        _emailService = emailService;
+        _logger = logger;
     }
+
+    public async Task<CreateExpertResponse> CreateExpertAsync(CreateExpertRequest request)
+    {
+        var existingUser = await _unitOfWork.Users.GetByEmailAsync(request.Email);
+        if (existingUser != null)
+        {
+            throw new InvalidOperationException("Email already exists");
+        }
+
+        var tempPassword = GenerateTempPassword();
+
+        var user = new User
+        {
+            FullName = request.FullName,
+            Email = request.Email,
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(tempPassword),
+            Role = UserRole.Expert,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        var createdUser = await _unitOfWork.Users.AddAsync(user);
+        await _unitOfWork.SaveChangesAsync();
+
+        // The password exists only in this email, so an account whose email failed would be unusable.
+        try
+        {
+            await _emailService.SendExpertCredentialsAsync(request.Email, request.FullName, tempPassword);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not email credentials to new expert {UserId}", createdUser.Id);
+            await _unitOfWork.Users.RemoveAsync(createdUser);
+            await _unitOfWork.SaveChangesAsync();
+            throw new InvalidOperationException("Could not send the credentials email, so the account was not created.");
+        }
+
+        return new CreateExpertResponse
+        {
+            UserId = createdUser.Id,
+            Email = createdUser.Email,
+            Message = "Expert account created successfully. Password has been sent to their email."
+        };
+    }
+
+    private static string GenerateVerificationCode() =>
+        RandomNumberGenerator.GetInt32(100_000, 1_000_000).ToString();
+
+    private static string GenerateTempPassword() =>
+        RandomNumberGenerator.GetString("abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%^&*", 16);
 
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
     {
@@ -48,14 +108,11 @@ public class AuthService : IAuthService
         var createdUser = await _unitOfWork.Users.AddAsync(user);
         await _unitOfWork.SaveChangesAsync();
 
-        var accessToken = GenerateAccessToken(createdUser);
-        var refreshToken = await GenerateRefreshTokenAsync(createdUser.Id);
-
         return new AuthResponse
         {
-            AccessToken = accessToken,
-            RefreshToken = refreshToken,
-            ExpiresAt = DateTime.UtcNow.AddHours(1),
+            AccessToken = string.Empty,
+            RefreshToken = string.Empty,
+            ExpiresAt = DateTime.MinValue,
             User = MapToUserDto(createdUser)
         };
     }
@@ -74,24 +131,13 @@ public class AuthService : IAuthService
             throw new InvalidOperationException("Invalid email or password");
         }
 
-        var accessToken = GenerateAccessToken(user);
-        var refreshToken = await GenerateRefreshTokenAsync(user.Id);
-
-        user.UpdatedAt = DateTime.UtcNow;
-        await _unitOfWork.Users.UpdateAsync(user);
-
-        return new AuthResponse
-        {
-            AccessToken = accessToken,
-            RefreshToken = refreshToken,
-            ExpiresAt = DateTime.UtcNow.AddHours(1),
-            User = MapToUserDto(user)
-        };
+        return await IssueTokensAsync(user);
     }
 
     public async Task<AuthResponse> RefreshTokenAsync(string refreshToken)
     {
-        var tokenEntity = await _unitOfWork.RefreshTokens.GetByTokenAsync(refreshToken);
+        var tokenHash = RefreshToken.Hash(refreshToken);
+        var tokenEntity = await _unitOfWork.RefreshTokens.GetByHashAsync(tokenHash);
         if (tokenEntity == null || tokenEntity.IsRevoked || tokenEntity.ExpiredAt < DateTime.UtcNow)
         {
             throw new InvalidOperationException("Invalid or expired refresh token");
@@ -103,16 +149,25 @@ public class AuthService : IAuthService
             throw new InvalidOperationException("User not found or inactive");
         }
 
-        await _unitOfWork.RefreshTokens.RevokeTokenAsync(refreshToken);
-        
-        var newAccessToken = GenerateAccessToken(user);
-        var newRefreshToken = await GenerateRefreshTokenAsync(user.Id);
+        // Of two requests using the same token at once, only one gets new tokens.
+        if (!await _unitOfWork.RefreshTokens.RevokeAsync(tokenHash))
+        {
+            throw new InvalidOperationException("Invalid or expired refresh token");
+        }
+
+        return await IssueTokensAsync(user);
+    }
+
+    private async Task<AuthResponse> IssueTokensAsync(User user)
+    {
+        var expiresAt = DateTime.UtcNow.AddMinutes(
+            double.TryParse(_configuration["Jwt:AccessTokenMinutes"], out var minutes) ? minutes : 60);
 
         return new AuthResponse
         {
-            AccessToken = newAccessToken,
-            RefreshToken = newRefreshToken,
-            ExpiresAt = DateTime.UtcNow.AddHours(1),
+            AccessToken = GenerateAccessToken(user, expiresAt),
+            RefreshToken = await GenerateRefreshTokenAsync(user.Id),
+            ExpiresAt = expiresAt,
             User = MapToUserDto(user)
         };
     }
@@ -141,11 +196,84 @@ public class AuthService : IAuthService
 
     public async Task LogoutAsync(string refreshToken)
     {
-        await _unitOfWork.RefreshTokens.RevokeTokenAsync(refreshToken);
+        await _unitOfWork.RefreshTokens.RevokeAsync(RefreshToken.Hash(refreshToken));
+    }
+
+    // Password reset is the only flow that sends codes.
+    public Task ResendVerificationCodeAsync(ResendVerificationCodeRequest request) =>
+        ForgotPasswordAsync(new ForgotPasswordRequest { Email = request.Email });
+
+    public async Task ForgotPasswordAsync(ForgotPasswordRequest request)
+    {
+        var user = await _unitOfWork.Users.GetByEmailAsync(request.Email);
+        if (user == null || !user.IsActive)
+        {
+            return;
+        }
+
+        // Limits how often someone can fill another person's inbox or get fresh attempts at a code.
+        if (await _unitOfWork.VerificationCodes.WasSentSinceAsync(
+                user.Id, VerificationCodeType.PasswordReset, DateTime.UtcNow - ResendCooldown))
+        {
+            return;
+        }
+
+        await _unitOfWork.VerificationCodes.InvalidatePreviousCodesAsync(user.Id, VerificationCodeType.PasswordReset);
+
+        var code = GenerateVerificationCode();
+        var verificationCode = new VerificationCode
+        {
+            UserId = user.Id,
+            Code = code,
+            Type = VerificationCodeType.PasswordReset,
+            ExpiredAt = DateTime.UtcNow.AddMinutes(5),
+            CreatedAt = DateTime.UtcNow
+        };
+
+        await _unitOfWork.VerificationCodes.AddAsync(verificationCode);
+        await _unitOfWork.SaveChangesAsync();
+
+        // Not awaited: a slower answer for registered addresses would reveal which ones exist.
+        _ = SendResetCodeAsync(user.Id, user.Email, user.FullName, code);
+    }
+
+    private async Task SendResetCodeAsync(long userId, string email, string fullName, string code)
+    {
+        try
+        {
+            await _emailService.SendVerificationCodeAsync(email, fullName, code, VerificationCodeType.PasswordReset);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not email a password reset code to user {UserId}", userId);
+        }
+    }
+
+    public async Task ResetPasswordAsync(ResetPasswordRequest request)
+    {
+        var user = await _unitOfWork.Users.GetByEmailAsync(request.Email);
+        var validCode = user == null
+            ? null
+            : await _unitOfWork.VerificationCodes.GetValidCodeAsync(
+                user.Id, request.Code, VerificationCodeType.PasswordReset);
+
+        // One message for every case, so the answer does not reveal whether the email is registered.
+        if (user == null || validCode == null)
+        {
+            throw new InvalidOperationException("Invalid or expired verification code");
+        }
+
+        await _unitOfWork.VerificationCodes.MarkAsUsedAsync(validCode);
+
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
+        user.UpdatedAt = DateTime.UtcNow;
+        await _unitOfWork.Users.UpdateAsync(user);
+
+        await _unitOfWork.RefreshTokens.RevokeAllUserTokensAsync(user.Id);
         await _unitOfWork.SaveChangesAsync();
     }
 
-    private string GenerateAccessToken(User user)
+    private string GenerateAccessToken(User user, DateTime expiresAt)
     {
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]!));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
@@ -162,7 +290,7 @@ public class AuthService : IAuthService
             issuer: _configuration["Jwt:Issuer"],
             audience: _configuration["Jwt:Audience"],
             claims: claims,
-            expires: DateTime.UtcNow.AddHours(1),
+            expires: expiresAt,
             signingCredentials: credentials
         );
 
@@ -171,22 +299,18 @@ public class AuthService : IAuthService
 
     private async Task<string> GenerateRefreshTokenAsync(long userId)
     {
-        var randomBytes = new byte[64];
-        using var rng = RandomNumberGenerator.Create();
-        rng.GetBytes(randomBytes);
+        var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
 
-        var refreshToken = new RefreshToken
+        await _unitOfWork.RefreshTokens.AddAsync(new RefreshToken
         {
             UserId = userId,
-            Token = Convert.ToBase64String(randomBytes),
+            Token = RefreshToken.Hash(token),
             ExpiredAt = DateTime.UtcNow.AddDays(7),
             CreatedAt = DateTime.UtcNow
-        };
-
-        await _unitOfWork.RefreshTokens.AddAsync(refreshToken);
+        });
         await _unitOfWork.SaveChangesAsync();
 
-        return refreshToken.Token;
+        return token;
     }
 
     private static UserDto MapToUserDto(User user)

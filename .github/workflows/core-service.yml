@@ -1,0 +1,28 @@
+name: Core Service
+
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - 'Core_Service/**'
+      - 'Shared/**'
+      - '.github/workflows/service.yml'
+      - '.github/workflows/core-service.yml'
+  pull_request:
+    paths:
+      - 'Core_Service/**'
+      - 'Shared/**'
+      - '.github/workflows/service.yml'
+      - '.github/workflows/core-service.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  service:
+    uses: ./.github/workflows/service.yml
+    with:
+      path: Core_Service
+      image: plantcare-core

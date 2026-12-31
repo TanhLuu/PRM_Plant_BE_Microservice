@@ -1,23 +1,13 @@
-FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS base
-WORKDIR /app
-EXPOSE 80
-
+# Build from the repository root: docker build -f IAM_Service/Dockerfile .
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
-COPY ["PlantCare.IAM.Api/PlantCare.IAM.Api.csproj", "PlantCare.IAM.Api/"]
-COPY ["PlantCare.IAM.Application/PlantCare.IAM.Application.csproj", "PlantCare.IAM.Application/"]
-COPY ["PlantCare.IAM.Domain/PlantCare.IAM.Domain.csproj", "PlantCare.IAM.Domain/"]
-COPY ["../../Shared/PlantCare.Shared.Common/PlantCare.Shared.Common.csproj", "../../Shared/PlantCare.Shared.Common/"]
-COPY ["../../Shared/PlantCare.Shared.Domain/PlantCare.Shared.Domain.csproj", "../../Shared/PlantCare.Shared.Domain/"]
-RUN dotnet restore "PlantCare.IAM.Api/PlantCare.IAM.Api.csproj"
-COPY . .
-WORKDIR "/src/PlantCare.IAM.Api"
-RUN dotnet build "PlantCare.IAM.Api.csproj" -c Release -o /app/build
+COPY Shared/ Shared/
+COPY IAM_Service/ IAM_Service/
+RUN dotnet publish IAM_Service/PlantCare.IAM.Api/PlantCare.IAM.Api.csproj -c Release -o /app /p:UseAppHost=false
 
-FROM build AS publish
-RUN dotnet publish "PlantCare.IAM.Api.csproj" -c Release -o /app/publish
-
-FROM base AS final
+FROM mcr.microsoft.com/dotnet/aspnet:8.0
 WORKDIR /app
-COPY --from=publish /app/publish .
+COPY --from=build /app .
+USER app
+EXPOSE 5004 50011
 ENTRYPOINT ["dotnet", "PlantCare.IAM.Api.dll"]

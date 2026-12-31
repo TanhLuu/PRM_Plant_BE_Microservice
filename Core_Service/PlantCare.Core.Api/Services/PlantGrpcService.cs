@@ -21,7 +21,7 @@ public class PlantGrpcService : PlantService.PlantServiceBase
         {
             var plant = await _unitOfWork.Plants.GetByIdWithDetailsAsync(request.PlantId);
             
-            if (plant == null || plant.UserId != request.UserId)
+            if (plant == null || plant.IsDeleted || plant.UserId != request.UserId)
             {
                 return new GetPlantResponse
                 {
@@ -43,7 +43,6 @@ public class PlantGrpcService : PlantService.PlantServiceBase
                     PlantName = plant.PlantName,
                     Location = plant.Location ?? "",
                     AcquiredDate = plant.AcquiredDate?.ToString("O") ?? "",
-                    CurrentHealthScore = plant.CurrentHealthScore ?? 0,
                     LastWateredAt = plant.LastWateredAt?.ToString("O") ?? "",
                     LastFertilizedAt = plant.LastFertilizedAt?.ToString("O") ?? "",
                     NextWateringAt = plant.NextWateringAt?.ToString("O") ?? "",
@@ -58,7 +57,7 @@ public class PlantGrpcService : PlantService.PlantServiceBase
             return new GetPlantResponse
             {
                 Success = false,
-                Message = ex.Message
+                Message = "Internal error"
             };
         }
     }
@@ -68,7 +67,7 @@ public class PlantGrpcService : PlantService.PlantServiceBase
         try
         {
             var plant = await _unitOfWork.Plants.GetByIdAsync(request.PlantId);
-            if (plant == null || plant.UserId != request.UserId)
+            if (plant == null || plant.IsDeleted || plant.UserId != request.UserId)
             {
                 return new GetSymptomsResponse
                 {
@@ -104,7 +103,7 @@ public class PlantGrpcService : PlantService.PlantServiceBase
             return new GetSymptomsResponse
             {
                 Success = false,
-                Message = ex.Message
+                Message = "Internal error"
             };
         }
     }

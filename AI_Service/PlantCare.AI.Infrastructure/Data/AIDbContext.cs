@@ -5,28 +5,19 @@ namespace PlantCare.AI.Infrastructure.Data;
 
 public class AIDbContext : DbContext
 {
+    public const string Schema = "ai";
+
     public AIDbContext(DbContextOptions<AIDbContext> options) : base(options)
     {
     }
 
-    public DbSet<AIAnalysis> AIAnalyses => Set<AIAnalysis>();
     public DbSet<ChatHistory> ChatHistories => Set<ChatHistory>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         
-        // Use ai schema
-        modelBuilder.HasDefaultSchema("ai");
-
-        modelBuilder.Entity<AIAnalysis>(entity =>
-        {
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.Insight).HasColumnType("text");
-            entity.Property(e => e.Recommendation).HasColumnType("text");
-            entity.Property(e => e.CreatedAt).HasColumnType("timestamp with time zone");
-            entity.HasIndex(e => e.PlantId);
-        });
+        modelBuilder.HasDefaultSchema(Schema);
 
         modelBuilder.Entity<ChatHistory>(entity =>
         {

@@ -33,8 +33,7 @@ public class PlantsController : ControllerBase
     {
         var userId = GetCurrentUserId();
         if (userId == null) return Unauthorized();
-        var plant = await _plantService.GetByIdAsync(id);
-        if (plant == null) return NotFound(ApiResponse<PlantDto>.ErrorResult("Plant not found"));
+        var plant = await _plantService.GetForUserAsync(userId.Value, id);
         return Ok(ApiResponse<PlantDto>.SuccessResult(plant));
     }
 
@@ -67,10 +66,6 @@ public class PlantsController : ControllerBase
         catch (InvalidOperationException ex)
         {
             return BadRequest(ApiResponse<PlantDto>.ErrorResult(ex.Message));
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return Forbid();
         }
     }
 

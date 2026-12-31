@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using PlantCare.Core.Domain.Entities;
 using PlantCare.Shared.Domain.Enums;
 
@@ -6,6 +6,8 @@ namespace PlantCare.Core.Infrastructure.Data;
 
 public class CoreDbContext : DbContext
 {
+    public const string Schema = "core";
+
     public CoreDbContext(DbContextOptions<CoreDbContext> options) : base(options)
     {
     }
@@ -18,13 +20,35 @@ public class CoreDbContext : DbContext
     public DbSet<ConsultationRequest> ConsultationRequests => Set<ConsultationRequest>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<UserNotificationSetting> UserNotificationSettings => Set<UserNotificationSetting>();
+    public DbSet<ExpertProfile> ExpertProfiles => Set<ExpertProfile>();
+    public DbSet<ExpertRating> ExpertRatings => Set<ExpertRating>();
+    public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
-        
+
         // Use core schema
-        modelBuilder.HasDefaultSchema("core");
+        modelBuilder.HasDefaultSchema(Schema);
+
+        modelBuilder.Entity<ExpertProfile>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.UserId).IsUnique();
+        });
+
+        modelBuilder.Entity<ExpertRating>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.ConsultationRequestId).IsUnique();
+        });
+
+        modelBuilder.Entity<ChatMessage>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.ConsultationRequestId);
+            entity.HasIndex(e => new { e.ConsultationRequestId, e.CreatedAt });
+        });
 
         // PlantSpecies seed
         modelBuilder.Entity<PlantSpecies>().HasData(
@@ -41,6 +65,185 @@ public class CoreDbContext : DbContext
             new Symptom { Id = 4, SymptomName = "Dry Soil", Description = "Soil is dry" },
             new Symptom { Id = 5, SymptomName = "Root Rot", Description = "Roots appear brown/black" },
             new Symptom { Id = 6, SymptomName = "Pest Infestation", Description = "Signs of pests" }
+        );
+
+        // ExpertProfile seed
+        modelBuilder.Entity<ExpertProfile>().HasData(
+            new ExpertProfile
+            {
+                Id = 1,
+                UserId = 2,
+                Description = "Chuyên gia chăm sóc cây cảnh nhiệt đới với hơn 5 năm kinh nghiệm. Chuyên trị các loại bệnh cây trồng nhà kính.",
+                Specialization = "Cây cảnh nhiệt đới & Monstera",
+                AverageRating = 4.8,
+                RatingCount = 1,
+                CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+                IsDeleted = false
+            }
+        );
+
+        // Plant seed (UserId matches iam.User.Id: 1 = Admin, 3 = Regular User)
+        modelBuilder.Entity<Plant>().HasData(
+            new Plant
+            {
+                Id = 1,
+                UserId = 3,
+                SpeciesId = 1,
+                PlantName = "Monstera cua me",
+                Location = "Phong khach",
+                AcquiredDate = new DateTime(2024, 3, 15, 0, 0, 0, DateTimeKind.Utc),
+                LastWateredAt = new DateTime(2026, 6, 22, 9, 0, 0, DateTimeKind.Utc),
+                LastFertilizedAt = new DateTime(2026, 5, 10, 9, 0, 0, DateTimeKind.Utc),
+                NextWateringAt = new DateTime(2026, 6, 29, 9, 0, 0, DateTimeKind.Utc),
+                ImageUrl = "https://example.com/plants/monstera1.jpg",
+                Notes = "Cay trong dau tien, tuoi nuoc deu dan moi tuan.",
+                IsDeleted = false,
+                CreatedAt = new DateTime(2024, 3, 15, 0, 0, 0, DateTimeKind.Utc)
+            },
+            new Plant
+            {
+                Id = 2,
+                UserId = 3,
+                SpeciesId = 2,
+                PlantName = "Snake Plant ban lam viec",
+                Location = "Phong lam viec",
+                AcquiredDate = new DateTime(2024, 5, 1, 0, 0, 0, DateTimeKind.Utc),
+                LastWateredAt = new DateTime(2026, 6, 15, 8, 0, 0, DateTimeKind.Utc),
+                NextWateringAt = new DateTime(2026, 6, 29, 8, 0, 0, DateTimeKind.Utc),
+                Notes = "Rat de cham, it can tuoi.",
+                IsDeleted = false,
+                CreatedAt = new DateTime(2024, 5, 1, 0, 0, 0, DateTimeKind.Utc)
+            },
+            new Plant
+            {
+                Id = 3,
+                UserId = 3,
+                SpeciesId = 3,
+                PlantName = "Pothos ban cong",
+                Location = "Ban cong",
+                AcquiredDate = new DateTime(2024, 6, 10, 0, 0, 0, DateTimeKind.Utc),
+                LastWateredAt = new DateTime(2026, 6, 24, 7, 30, 0, DateTimeKind.Utc),
+                LastFertilizedAt = new DateTime(2026, 4, 20, 7, 30, 0, DateTimeKind.Utc),
+                NextWateringAt = new DateTime(2026, 7, 1, 7, 30, 0, DateTimeKind.Utc),
+                ImageUrl = "https://example.com/plants/pothos1.jpg",
+                Notes = "La hoi vang gan day, can theo doi.",
+                IsDeleted = false,
+                CreatedAt = new DateTime(2024, 6, 10, 0, 0, 0, DateTimeKind.Utc)
+            },
+            new Plant
+            {
+                Id = 4,
+                UserId = 1,
+                SpeciesId = 1,
+                PlantName = "Monstera van phong",
+                Location = "Van phong admin",
+                AcquiredDate = new DateTime(2024, 2, 1, 0, 0, 0, DateTimeKind.Utc),
+                LastWateredAt = new DateTime(2026, 6, 25, 10, 0, 0, DateTimeKind.Utc),
+                LastFertilizedAt = new DateTime(2026, 5, 20, 10, 0, 0, DateTimeKind.Utc),
+                NextWateringAt = new DateTime(2026, 7, 2, 10, 0, 0, DateTimeKind.Utc),
+                Notes = "Cay trang tri van phong.",
+                IsDeleted = false,
+                CreatedAt = new DateTime(2024, 2, 1, 0, 0, 0, DateTimeKind.Utc)
+            }
+        );
+
+        // CareLog seed (PlantId must match Plant seed above)
+        modelBuilder.Entity<CareLog>().HasData(
+            new CareLog
+            {
+                Id = 1,
+                PlantId = 1,
+                ActionType = CareActionType.Watering,
+                Notes = "Tuoi 200ml nuoc, dat da kho.",
+                ActionDate = new DateTime(2026, 6, 22, 9, 0, 0, DateTimeKind.Utc),
+                CreatedAt = new DateTime(2026, 6, 22, 9, 0, 0, DateTimeKind.Utc)
+            },
+            new CareLog
+            {
+                Id = 2,
+                PlantId = 1,
+                ActionType = CareActionType.Fertilizing,
+                Notes = "Bon phan NPK 20-20-15.",
+                ActionDate = new DateTime(2026, 5, 10, 9, 0, 0, DateTimeKind.Utc),
+                CreatedAt = new DateTime(2026, 5, 10, 9, 0, 0, DateTimeKind.Utc)
+            },
+            new CareLog
+            {
+                Id = 3,
+                PlantId = 2,
+                ActionType = CareActionType.Watering,
+                Notes = "Tuoi nhe, dat van con am.",
+                ActionDate = new DateTime(2026, 6, 15, 8, 0, 0, DateTimeKind.Utc),
+                CreatedAt = new DateTime(2026, 6, 15, 8, 0, 0, DateTimeKind.Utc)
+            },
+            new CareLog
+            {
+                Id = 4,
+                PlantId = 3,
+                ActionType = CareActionType.Watering,
+                Notes = "Tuoi 150ml nuoc.",
+                ActionDate = new DateTime(2026, 6, 24, 7, 30, 0, DateTimeKind.Utc),
+                CreatedAt = new DateTime(2026, 6, 24, 7, 30, 0, DateTimeKind.Utc)
+            },
+            new CareLog
+            {
+                Id = 5,
+                PlantId = 3,
+                ActionType = CareActionType.PestControl,
+                Notes = "Phun thuoc tru rep, la co dau hieu bi con trung.",
+                ActionDate = new DateTime(2026, 6, 18, 7, 30, 0, DateTimeKind.Utc),
+                CreatedAt = new DateTime(2026, 6, 18, 7, 30, 0, DateTimeKind.Utc)
+            },
+            new CareLog
+            {
+                Id = 6,
+                PlantId = 4,
+                ActionType = CareActionType.Pruning,
+                Notes = "Cat tia la vang, day leo da dai.",
+                ActionDate = new DateTime(2026, 6, 10, 10, 0, 0, DateTimeKind.Utc),
+                CreatedAt = new DateTime(2026, 6, 10, 10, 0, 0, DateTimeKind.Utc)
+            }
+        );
+
+        // PlantSymptom seed (PlantId + SymptomId must match seeded values)
+        modelBuilder.Entity<PlantSymptom>().HasData(
+            new PlantSymptom
+            {
+                Id = 1,
+                PlantId = 1,
+                SymptomId = 1,
+                SeverityLevel = SeverityLevel.Mild,
+                Notes = "Mot vai la phia duoi chuyen vang.",
+                RecordedAt = new DateTime(2026, 6, 20, 9, 0, 0, DateTimeKind.Utc)
+            },
+            new PlantSymptom
+            {
+                Id = 2,
+                PlantId = 3,
+                SymptomId = 1,
+                SeverityLevel = SeverityLevel.Moderate,
+                Notes = "Nhieu la vang, kiem tra do am dat.",
+                RecordedAt = new DateTime(2026, 6, 23, 7, 30, 0, DateTimeKind.Utc)
+            },
+            new PlantSymptom
+            {
+                Id = 3,
+                PlantId = 3,
+                SymptomId = 6,
+                SeverityLevel = SeverityLevel.Severe,
+                Notes = "Phat hien rep o mat duoi la.",
+                RecordedAt = new DateTime(2026, 6, 18, 7, 30, 0, DateTimeKind.Utc)
+            }
+        );
+
+        // UserNotificationSetting seed (UserId matches iam.User.Id)
+        modelBuilder.Entity<UserNotificationSetting>().HasData(
+            new UserNotificationSetting { Id = 1, UserId = 3, NotificationType = NotificationType.WateringReminder, IsEnabled = true },
+            new UserNotificationSetting { Id = 2, UserId = 3, NotificationType = NotificationType.FertilizingReminder, IsEnabled = true },
+            new UserNotificationSetting { Id = 3, UserId = 3, NotificationType = NotificationType.ConsultationResponse, IsEnabled = true },
+            new UserNotificationSetting { Id = 4, UserId = 3, NotificationType = NotificationType.AIAnalysisComplete, IsEnabled = false },
+            new UserNotificationSetting { Id = 5, UserId = 3, NotificationType = NotificationType.ExpertAdvice, IsEnabled = true },
+            new UserNotificationSetting { Id = 6, UserId = 1, NotificationType = NotificationType.System, IsEnabled = true }
         );
     }
 }

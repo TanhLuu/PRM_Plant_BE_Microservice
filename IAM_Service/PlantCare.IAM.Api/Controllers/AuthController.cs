@@ -59,9 +59,57 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("logout")]
-    public async Task<ActionResult> Logout([FromBody] LogoutRequest request)
+    public async Task<ActionResult> Logout([FromBody] LogoutRequest? request = null)
     {
-        await _authService.LogoutAsync(request.RefreshToken);
+        var refreshToken = request?.RefreshToken;
+        
+        if (!string.IsNullOrEmpty(refreshToken))
+        {
+            await _authService.LogoutAsync(refreshToken);
+        }
+        
         return Ok(ApiResponse<object>.SuccessResult(null!, "Logged out successfully"));
+    }
+
+    [HttpPost("resend-verification-code")]
+    public async Task<ActionResult> ResendVerificationCode([FromBody] ResendVerificationCodeRequest request)
+    {
+        try
+        {
+            await _authService.ResendVerificationCodeAsync(request);
+            return Ok(ApiResponse<object>.SuccessResult(null!, "If your email is registered, a verification code has been sent"));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ApiResponse<object>.ErrorResult(ex.Message));
+        }
+    }
+
+    [HttpPost("forgot-password")]
+    public async Task<ActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request)
+    {
+        try
+        {
+            await _authService.ForgotPasswordAsync(request);
+            return Ok(ApiResponse<object>.SuccessResult(null!, "If your email is registered, a verification code has been sent"));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ApiResponse<object>.ErrorResult(ex.Message));
+        }
+    }
+
+    [HttpPost("reset-password")]
+    public async Task<ActionResult> ResetPassword([FromBody] ResetPasswordRequest request)
+    {
+        try
+        {
+            await _authService.ResetPasswordAsync(request);
+            return Ok(ApiResponse<object>.SuccessResult(null!, "Password reset successfully"));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ApiResponse<object>.ErrorResult(ex.Message));
+        }
     }
 }

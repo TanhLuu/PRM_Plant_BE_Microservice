@@ -122,24 +122,24 @@ public class CareService : ICareService
         _unitOfWork = unitOfWork;
     }
 
-    public async Task<IEnumerable<CareLogDto>> GetPlantCareLogsAsync(long plantId)
+    public async Task<IEnumerable<CareLogDto>> GetPlantCareLogsAsync(long userId, long plantId)
     {
+        await _unitOfWork.GetReadablePlantAsync(userId, plantId);
+
         var logs = await _unitOfWork.CareLogs.GetByPlantIdAsync(plantId);
         return logs.Select(MapCareLogToDto);
     }
 
-    public async Task<CareLogDto> LogCareActionAsync(long plantId, CreateCareLogRequest request)
+    public async Task<CareLogDto> LogCareActionAsync(long userId, long plantId, CreateCareLogRequest request)
     {
-        var plant = await _unitOfWork.Plants.GetByIdAsync(plantId);
-        if (plant == null)
-            throw new InvalidOperationException("Plant not found");
+        var plant = await _unitOfWork.GetOwnedPlantAsync(userId, plantId);
 
         var careLog = new CareLog
         {
             PlantId = plantId,
             ActionType = request.ActionType,
             Notes = request.Notes,
-            ActionDate = request.ActionDate ?? DateTime.UtcNow,
+            ActionDate = ToUtc(request.ActionDate) ?? DateTime.UtcNow,
             CreatedAt = DateTime.UtcNow
         };
 
@@ -147,7 +147,14 @@ public class CareService : ICareService
 
         // Update plant's last care timestamp
         if (request.ActionType == CareActionType.Watering)
+        {
             plant.LastWateredAt = careLog.ActionDate;
+            var species = plant.SpeciesId is { } speciesId
+                ? await _unitOfWork.PlantSpecies.GetByIdAsync(speciesId)
+                : null;
+            if (species?.RecommendedWaterIntervalDays is { } days)
+                plant.NextWateringAt = careLog.ActionDate.AddDays(days);
+        }
         else if (request.ActionType == CareActionType.Fertilizing)
             plant.LastFertilizedAt = careLog.ActionDate;
 
@@ -158,8 +165,12 @@ public class CareService : ICareService
         return MapCareLogToDto(created);
     }
 
-    public async Task RecordSymptomAsync(long plantId, RecordSymptomRequest request)
+    public async Task RecordSymptomAsync(long userId, long plantId, RecordSymptomRequest request)
     {
+        await _unitOfWork.GetOwnedPlantAsync(userId, plantId);
+        if (await _unitOfWork.Symptoms.GetByIdAsync(request.SymptomId) == null)
+            throw new InvalidOperationException("Symptom not found");
+
         var plantSymptom = new PlantSymptom
         {
             PlantId = plantId,
@@ -173,8 +184,10 @@ public class CareService : ICareService
         await _unitOfWork.SaveChangesAsync();
     }
 
-    public async Task<PlantSymptomDto> UpdatePlantSymptomAsync(long plantId, int symptomRecordId, RecordSymptomRequest request)
+    public async Task<PlantSymptomDto> UpdatePlantSymptomAsync(long userId, long plantId, long symptomRecordId, RecordSymptomRequest request)
     {
+        await _unitOfWork.GetOwnedPlantAsync(userId, plantId);
+
         var plantSymptom = await _unitOfWork.PlantSymptoms.GetByIdAsync(symptomRecordId);
         if (plantSymptom == null)
             throw new InvalidOperationException("Plant symptom record not found");
@@ -204,8 +217,10 @@ public class CareService : ICareService
         };
     }
 
-    public async Task DeletePlantSymptomAsync(long plantId, int symptomRecordId)
+    public async Task DeletePlantSymptomAsync(long userId, long plantId, long symptomRecordId)
     {
+        await _unitOfWork.GetOwnedPlantAsync(userId, plantId);
+
         var plantSymptom = await _unitOfWork.PlantSymptoms.GetByIdAsync(symptomRecordId);
         if (plantSymptom == null)
             throw new InvalidOperationException("Plant symptom record not found");
@@ -216,8 +231,10 @@ public class CareService : ICareService
         await _unitOfWork.SaveChangesAsync();
     }
 
-    public async Task<IEnumerable<PlantSymptomDto>> GetPlantSymptomsAsync(long plantId)
+    public async Task<IEnumerable<PlantSymptomDto>> GetPlantSymptomsAsync(long userId, long plantId)
     {
+        await _unitOfWork.GetReadablePlantAsync(userId, plantId);
+
         var symptoms = await _unitOfWork.PlantSymptoms.GetByPlantIdAsync(plantId);
         return symptoms.Select(s => new PlantSymptomDto
         {
@@ -307,6 +324,13 @@ public class CareService : ICareService
         await _unitOfWork.Symptoms.DeleteAsync(id);
         await _unitOfWork.SaveChangesAsync();
     }
+
+    private static DateTime? ToUtc(DateTime? value) => value switch
+    {
+        null => null,
+        { Kind: DateTimeKind.Unspecified } => DateTime.SpecifyKind(value.Value, DateTimeKind.Utc),
+        _ => value.Value.ToUniversalTime()
+    };
 
     private static CareLogDto MapCareLogToDto(CareLog log)
     {

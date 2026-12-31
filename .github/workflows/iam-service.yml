@@ -1,0 +1,28 @@
+name: IAM Service
+
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - 'IAM_Service/**'
+      - 'Shared/**'
+      - '.github/workflows/service.yml'
+      - '.github/workflows/iam-service.yml'
+  pull_request:
+    paths:
+      - 'IAM_Service/**'
+      - 'Shared/**'
+      - '.github/workflows/service.yml'
+      - '.github/workflows/iam-service.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  service:
+    uses: ./.github/workflows/service.yml
+    with:
+      path: IAM_Service
+      image: plantcare-iam

@@ -43,3 +43,6 @@ logs/
 appsettings.*.json
 !appsettings.json
 !appsettings.Development.json
+
+# Local configuration
+.env

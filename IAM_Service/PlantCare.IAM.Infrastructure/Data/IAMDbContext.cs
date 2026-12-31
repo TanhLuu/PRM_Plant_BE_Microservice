@@ -5,19 +5,22 @@ namespace PlantCare.IAM.Infrastructure.Data;
 
 public class IAMDbContext : DbContext
 {
+    public const string Schema = "iam";
+
     public IAMDbContext(DbContextOptions<IAMDbContext> options) : base(options)
     {
     }
 
     public DbSet<User> Users => Set<User>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<VerificationCode> VerificationCodes => Set<VerificationCode>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         
         // Use iam schema
-        modelBuilder.HasDefaultSchema("iam");
+        modelBuilder.HasDefaultSchema(Schema);
 
         modelBuilder.Entity<User>(entity =>
         {
@@ -44,38 +47,18 @@ public class IAMDbContext : DbContext
                   .OnDelete(DeleteBehavior.Cascade);
         });
 
-        // Seed data
-        modelBuilder.Entity<User>().HasData(
-            new User
-            {
-                Id = 1,
-                FullName = "Admin User",
-                Email = "admin@plantcare.com",
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword("Admin123!"),
-                Role = Shared.Domain.Enums.UserRole.Admin,
-                IsActive = true,
-                CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc)
-            },
-            new User
-            {
-                Id = 2,
-                FullName = "Expert User",
-                Email = "expert@plantcare.com",
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword("Expert123!"),
-                Role = Shared.Domain.Enums.UserRole.Expert,
-                IsActive = true,
-                CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc)
-            },
-            new User
-            {
-                Id = 3,
-                FullName = "Regular User",
-                Email = "user@plantcare.com",
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword("User123!"),
-                Role = Shared.Domain.Enums.UserRole.User,
-                IsActive = true,
-                CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc)
-            }
-        );
+        modelBuilder.Entity<VerificationCode>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Code).IsRequired().HasMaxLength(6);
+            entity.Property(e => e.Type).HasConversion<string>();
+            entity.Property(e => e.ExpiredAt).HasColumnType("timestamp with time zone");
+            entity.Property(e => e.CreatedAt).HasColumnType("timestamp with time zone");
+            entity.HasOne(e => e.User)
+                  .WithMany()
+                  .HasForeignKey(e => e.UserId)
+                  .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(e => new { e.UserId, e.Type, e.Code });
+        });
     }
 }

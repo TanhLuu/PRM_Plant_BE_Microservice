@@ -9,16 +9,21 @@ public interface IUnitOfWork : IDisposable
 {
     IUserRepository Users { get; }
     IRefreshTokenRepository RefreshTokens { get; }
+    IVerificationCodeRepository VerificationCodes { get; }
     Task<int> SaveChangesAsync();
 }
 
 public interface IAuthService
 {
     Task<AuthResponse> RegisterAsync(RegisterRequest request);
+    Task<CreateExpertResponse> CreateExpertAsync(CreateExpertRequest request);
     Task<AuthResponse> LoginAsync(LoginRequest request);
     Task<AuthResponse> RefreshTokenAsync(string refreshToken);
     Task ChangePasswordAsync(long userId, ChangePasswordRequest request);
     Task LogoutAsync(string refreshToken);
+    Task ResendVerificationCodeAsync(ResendVerificationCodeRequest request);
+    Task ForgotPasswordAsync(ForgotPasswordRequest request);
+    Task ResetPasswordAsync(ResetPasswordRequest request);
 }
 
 public interface IUserService
@@ -31,4 +36,5 @@ public interface IUserService
     Task DeleteUserAsync(long id);
     Task<int> GetTotalUsersAsync();
     Task<UserDto> PromoteToExpertAsync(long userId);
+    Task<UserDto> ActivateUserAsync(long userId);
 }

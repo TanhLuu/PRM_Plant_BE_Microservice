@@ -1,22 +1,77 @@
+name: plantcare
+
+x-service: &service
+  restart: unless-stopped
+  depends_on:
+    db:
+      condition: service_healthy
+
 services:
   gateway:
-    build: ./Gateway_Service
-    container_name: gateway
+    build:
+      context: .
+      dockerfile: Gateway_Service/Dockerfile
     ports:
-      - "52020:52020"
+      - "${GATEWAY_PORT:-52020}:52020"
     environment:
-      - ASPNETCORE_ENVIRONMENT=Production
-    networks:
-      - plant-network
+      Cors__AllowedOrigins__0: ${WEB_ORIGIN:-http://localhost:3000}
     restart: unless-stopped
 
-  ai-api:
-    build: ./AI_Service
-    container_name: ai-api
-    networks:
-      - plant-network
+  # The services are reachable only inside the Docker network. Their gRPC ports have no authentication.
+  iam-service:
+    <<: *service
+    build:
+      context: .
+      dockerfile: IAM_Service/Dockerfile
+    environment:
+      ConnectionStrings__DefaultConnection: &connection Host=db;Database=plantcare;Username=postgres;Password=${POSTGRES_PASSWORD}
+      Jwt__Key: &jwtKey ${Jwt__Key:?Set Jwt__Key in .env}
+      SeedAdmin__Email: ${SeedAdmin__Email:-}
+      SeedAdmin__Password: ${SeedAdmin__Password:-}
+      DemoData__Password: ${DemoData__Password:-}
+      Email__SmtpHost: ${Email__SmtpHost:-}
+      Email__SmtpPort: ${Email__SmtpPort:-587}
+      Email__Username: ${Email__Username:-}
+      Email__Password: ${Email__Password:-}
+      Email__FromEmail: ${Email__FromEmail:-}
+
+  core-service:
+    <<: *service
+    build:
+      context: .
+      dockerfile: Core_Service/Dockerfile
+    environment:
+      ConnectionStrings__DefaultConnection: *connection
+      Jwt__Key: *jwtKey
+      GrpcServices__IAM: http://iam-service:50011
+
+  ai-service:
+    <<: *service
+    build:
+      context: .
+      dockerfile: AI_Service/Dockerfile
+    environment:
+      ConnectionStrings__DefaultConnection: *connection
+      Jwt__Key: *jwtKey
+      AI__Ollama__Url: ${OLLAMA_URL:-http://host.docker.internal:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: plantcare
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d plantcare"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     restart: unless-stopped
 
-networks:
-  plant-network:
-    driver: bridge
+volumes:
+  pgdata:

@@ -20,6 +20,8 @@ public class ConsultationDto
     public string Severity { get; set; } = string.Empty;
     public DateTime? ResolvedAt { get; set; }
     public DateTime CreatedAt { get; set; }
+    public int? RatingScore { get; set; }
+    public string? RatingComment { get; set; }
 }
 
 public class CreateConsultationRequest
@@ -33,11 +35,12 @@ public class CreateConsultationRequest
     [StringLength(2000)]
     public string Description { get; set; } = string.Empty;
     public SeverityLevel Severity { get; set; } = SeverityLevel.Mild;
+    public long? ExpertId { get; set; }
 }
 
 public class ExpertConsultationResponse
 {
     public string? ExpertNotes { get; set; }
     public string? Recommendations { get; set; }
-    public ConsultationStatus Status { get; set; }
+    public string Status { get; set; } = string.Empty;
 }
