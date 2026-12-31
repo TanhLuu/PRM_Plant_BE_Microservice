@@ -8,6 +8,7 @@ x-service: &service
 
 services:
   gateway:
+    image: ghcr.io/tanhluu/plantcare-gateway:latest
     build:
       context: .
       dockerfile: Gateway_Service/Dockerfile
@@ -20,6 +21,7 @@ services:
   # The services are reachable only inside the Docker network. Their gRPC ports have no authentication.
   iam-service:
     <<: *service
+    image: ghcr.io/tanhluu/plantcare-iam:latest
     build:
       context: .
       dockerfile: IAM_Service/Dockerfile
@@ -37,6 +39,7 @@ services:
 
   core-service:
     <<: *service
+    image: ghcr.io/tanhluu/plantcare-core:latest
     build:
       context: .
       dockerfile: Core_Service/Dockerfile
@@ -47,6 +50,7 @@ services:
 
   ai-service:
     <<: *service
+    image: ghcr.io/tanhluu/plantcare-ai:latest
     build:
       context: .
       dockerfile: AI_Service/Dockerfile
