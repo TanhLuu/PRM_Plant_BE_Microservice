@@ -52,6 +52,13 @@ cp .env.example .env   # then set the passwords and Jwt__Key
 docker compose up --build
 ```
 
+To use the images published on GitHub Packages instead of building them:
+
+```bash
+docker compose pull
+docker compose up --no-build
+```
+
 The API is at `http://localhost:52020`. For the chatbot, also run [Ollama](https://ollama.com) and
 `ollama pull llama3.2`.
 
