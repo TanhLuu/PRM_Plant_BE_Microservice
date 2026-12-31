@@ -25,4 +25,4 @@ jobs:
     uses: ./.github/workflows/service.yml
     with:
       path: Gateway_Service
-      image: plantcare-gateway
+      image: plantcare-gateway-api
