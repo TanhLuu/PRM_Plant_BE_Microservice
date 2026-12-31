@@ -25,4 +25,4 @@ jobs:
     uses: ./.github/workflows/service.yml
     with:
       path: Core_Service
-      image: plantcare-core
+      image: plantcare-core-api

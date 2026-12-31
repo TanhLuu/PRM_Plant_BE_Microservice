@@ -25,4 +25,4 @@ jobs:
     uses: ./.github/workflows/service.yml
     with:
       path: AI_Service
-      image: plantcare-ai
+      image: plantcare-ai-api

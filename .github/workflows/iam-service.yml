@@ -25,4 +25,4 @@ jobs:
     uses: ./.github/workflows/service.yml
     with:
       path: IAM_Service
-      image: plantcare-iam
+      image: plantcare-iam-api
